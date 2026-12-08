@@ -59,17 +59,17 @@ export function SlotsTab() {
         <div className="mb-4 flex flex-wrap gap-2.5">
           {mine.length === 0 && <p className="text-sm text-cocoa-400">ยังไม่มีรอบส่งในวันนี้</p>}
           {mine.map((s) => (
-            <div key={s.id} className={`flex items-center gap-2 rounded-2xl border-2 py-1.5 pl-4 pr-2 ${s.open ? "border-sage-600/40 bg-sage-50" : "border-cream-300 bg-cream-100 opacity-70"}`}>
-              <span className="font-cute text-lg font-bold">{s.time}</span>
-              {s.orders > 0 && <span className="rounded-full bg-caramel-500 px-2 text-xs font-bold text-white">{s.orders}</span>}
-              {s.is_demo ? <span className="text-[10px] text-honey-600">ตัวอย่าง</span> : null}
+            <div key={s.id} className={`flex items-center gap-2.5 rounded-2xl border py-2 pl-4 pr-2.5 ${s.open ? "border-cream-300 bg-white" : "border-cream-200 bg-cream-100 opacity-65"}`}>
+              <span className="font-cute text-lg font-bold text-cocoa-800">{s.time}</span>
+              {s.orders > 0 && <span className="rounded-full bg-cream-200 px-2 py-0.5 text-xs font-bold text-cocoa-700">{s.orders}</span>}
+              {s.is_demo ? <span className="text-[10px] text-cocoa-400">ตัวอย่าง</span> : null}
               <button onClick={async () => { await api("/api/admin/slots", "PUT", { id: s.id, open: !s.open }); load(); }}
-                className={`rounded-full px-2.5 py-1 text-xs font-bold ${s.open ? "bg-sage-600 text-white" : "bg-cocoa-400 text-white"}`}>{s.open ? "เปิด" : "ปิด"}</button>
+                className={`rounded-full px-3 py-1 text-xs font-bold ${s.open ? "bg-cocoa-800 text-white" : "bg-cream-300 text-cocoa-600"}`}>{s.open ? "เปิด" : "ปิด"}</button>
               <button title="ลบรอบ" onClick={async () => {
                 const r = await api("/api/admin/slots?id=" + s.id, "DELETE");
                 if (!r.ok) alert(r.data.error); load();
-              }} className="px-1.5 text-berry-600">
-                <X className="h-3.5 w-3.5" />
+              }} className="p-1 text-cocoa-400 hover:text-berry-600">
+                <X className="h-4 w-4" />
               </button>
             </div>
           ))}
@@ -134,15 +134,15 @@ function ItemRow({ item, showPrice, onDone }: { item: Item; showPrice: boolean; 
     onDone();
   };
   return (
-    <div className={`flex flex-wrap items-center gap-2 rounded-2xl border border-cream-300 p-2 ${item.available ? "bg-cream-50" : "bg-cream-200/60"}`}>
+    <div className={`flex flex-wrap items-center gap-2.5 rounded-2xl border p-2.5 ${item.available ? "border-cream-300 bg-white" : "border-cream-200 bg-cream-100 opacity-75"}`}>
       <input className="field !w-auto min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => save()} />
       {showPrice && (
         <div className="flex items-center gap-1"><input className="field !w-20 text-right" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} onBlur={() => save()} /><span className="text-sm text-cocoa-400">฿</span></div>
       )}
-      <button onClick={() => save({ available: item.available ? 0 : 1 })} className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${item.available ? "bg-sage-600 text-white" : "bg-berry-600 text-white"}`}>
+      <button onClick={() => save({ available: item.available ? 0 : 1 })} className={`rounded-full border px-3.5 py-2 text-xs font-bold ${item.available ? "border-cream-300 bg-cream-50 text-cocoa-700" : "border-berry-100 bg-berry-50 text-berry-700"}`}>
         {item.available ? "พร้อมขาย" : "หมดชั่วคราว"}
       </button>
-      <button onClick={async () => { if (confirm(`ลบ "${item.name}" ออกจากเมนู?`)) { await api("/api/admin/items?id=" + item.id, "DELETE"); onDone(); } }} className="px-2 text-berry-600">
+      <button onClick={async () => { if (confirm(`ลบ "${item.name}" ออกจากเมนู?`)) { await api("/api/admin/items?id=" + item.id, "DELETE"); onDone(); } }} className="p-1.5 text-cocoa-400 hover:text-berry-600">
         <X className="h-4 w-4" />
       </button>
     </div>
@@ -231,7 +231,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
         <MapPicker center={center} value={pin} onChange={setPin} flyTo={fly}
           circle={{ ...center, radiusKm: Number(s.radius_km) }} shopPin={center} markers={dorms} />
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <button className="btn-sage btn-sm" disabled={!pin} onClick={() => { set("lat", String(pin!.lat.toFixed(6))); set("lng", String(pin!.lng.toFixed(6))); }}>ตั้งจุดที่ปักเป็นพิกัดร้าน</button>
+          <button className="btn-soft btn-sm" disabled={!pin} onClick={() => { set("lat", String(pin!.lat.toFixed(6))); set("lng", String(pin!.lng.toFixed(6))); }}>ตั้งจุดที่ปักเป็นพิกัดร้าน</button>
           <div className="flex items-center gap-2"><label className="label !mb-0">รัศมีส่ง (กม.)</label><input className="field !w-24" value={s.radius_km} onChange={(e) => set("radius_km", e.target.value.replace(/[^\d.]/g, ""))} /><span className="text-xs text-cocoa-400">0 = ไม่จำกัด</span></div>
         </div>
         <div className="mt-5 border-t border-dashed border-cream-300 pt-4">

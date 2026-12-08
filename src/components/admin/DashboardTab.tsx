@@ -30,29 +30,29 @@ export default function DashboardTab({ onChange }: { onChange: () => void }) {
   return (
     <div className="space-y-5">
       {s.demoCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-dashed border-honey-400 bg-honey-50 p-4 text-sm">
-          <span className="font-medium text-honey-600">มีออเดอร์ตัวอย่าง {s.demoCount} รายการ (ไม่นับรวมในยอดขาย)</span>
-          <button className="btn-danger btn-sm" onClick={async () => {
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cream-300 bg-white px-4 py-3 text-sm">
+          <span className="text-cocoa-600">มีออเดอร์ตัวอย่าง {s.demoCount} รายการ (ไม่นับรวมในยอดขาย)</span>
+          <button className="btn-soft btn-sm text-berry-700" onClick={async () => {
             if (!confirm("ลบออเดอร์ตัวอย่างและรอบเวลาตัวอย่างทั้งหมด?")) return;
             await api("/api/admin/clear-demo", "POST"); await load(); onChange();
           }}>ล้างข้อมูลตัวอย่าง</button>
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat t="ยอดขายวันนี้" v={money(s.today.revenue)} sub={`${s.today.orders} ออเดอร์ · ${s.today.cups} ถ้วย`} accent />
         <Stat t="ยอดขายเดือนนี้" v={money(s.month.revenue)} sub={`${s.month.orders} ออเดอร์ · ${s.month.cups} ถ้วย`} />
         <Stat t="รอตรวจสลิป" v={String(s.pendingSlips)} sub="ออเดอร์" />
-        <Stat t="เฉลี่ย/ออเดอร์ (เดือนนี้)" v={s.month.orders ? money(Math.round(s.month.revenue / s.month.orders)) : "—"} sub="" />
+        <Stat t="เฉลี่ย/ออเดอร์" v={s.month.orders ? money(Math.round(s.month.revenue / s.month.orders)) : "—"} sub="เดือนนี้" />
       </div>
 
-      <div className="card p-5">
-        <h3 className="mb-4 font-cute text-lg font-semibold">ยอดขาย 7 วันล่าสุด (ตามวันที่ส่ง)</h3>
-        <div className="flex h-44 items-end gap-3">
+      <div className="card p-5 sm:p-6">
+        <h3 className="mb-4 font-cute text-lg font-semibold text-cocoa-800">ยอดขาย 7 วันล่าสุด</h3>
+        <div className="flex h-44 items-end gap-2 sm:gap-3">
           {s.days.map((d) => (
             <div key={d.date} className="flex flex-1 flex-col items-center justify-end gap-1">
-              <span className="text-[11px] font-semibold text-cocoa-500">{d.revenue ? money(d.revenue) : ""}</span>
-              <div className={`w-full rounded-t-xl ${d.date === today ? "bg-caramel-500" : "bg-honey-400/80"}`} style={{ height: `${Math.max(4, (d.revenue / max) * 120)}px` }} />
-              <span className="text-[11px] text-cocoa-400">{thaiDate(d.date).split(" ").slice(0, 2).join(" ")}</span>
+              <span className="text-[10px] font-semibold text-cocoa-500 sm:text-xs">{d.revenue ? money(d.revenue) : ""}</span>
+              <div className={`w-full rounded-t-xl ${d.date === today ? "bg-caramel-500" : "bg-cream-300"}`} style={{ height: `${Math.max(4, (d.revenue / max) * 120)}px` }} />
+              <span className="text-[10px] text-cocoa-400 sm:text-xs">{thaiDate(d.date).split(" ").slice(0, 2).join(" ")}</span>
             </div>
           ))}
         </div>
@@ -68,10 +68,10 @@ export default function DashboardTab({ onChange }: { onChange: () => void }) {
 }
 
 const Stat = ({ t, v, sub, accent }: { t: string; v: string; sub: string; accent?: boolean }) => (
-  <div className={`card p-5 ${accent ? "!bg-caramel-500 !text-white" : ""}`}>
-    <div className={`text-xs font-semibold ${accent ? "text-white/80" : "text-cocoa-400"}`}>{t}</div>
-    <div className="mt-1 font-cute text-3xl font-bold">{v}</div>
-    <div className={`text-xs ${accent ? "text-white/80" : "text-cocoa-400"}`}>{sub}</div>
+  <div className={`card p-4 sm:p-5 ${accent ? "!bg-cocoa-800 !text-white" : ""}`}>
+    <div className={`text-xs font-semibold ${accent ? "text-white/75" : "text-cocoa-400"}`}>{t}</div>
+    <div className="mt-1 font-cute text-2xl font-bold sm:text-3xl">{v}</div>
+    <div className={`text-xs ${accent ? "text-white/75" : "text-cocoa-400"}`}>{sub}</div>
   </div>
 );
 
@@ -79,13 +79,13 @@ function Rank({ t, rows, unit }: { t: string; rows: { name: string; count: numbe
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <div className="card p-5">
-      <h3 className="mb-3 font-cute font-semibold">{t}</h3>
+      <h3 className="mb-3 font-cute font-semibold text-cocoa-800">{t}</h3>
       {rows.length === 0 && <p className="text-sm text-cocoa-400">ยังไม่มีข้อมูล</p>}
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {rows.slice(0, 7).map((r) => (
           <div key={r.name}>
-            <div className="mb-0.5 flex justify-between text-sm"><span>{r.name}</span><span className="font-semibold">{r.count} {unit}</span></div>
-            <div className="h-2 rounded-full bg-cream-200"><div className="h-2 rounded-full bg-honey-400" style={{ width: `${(r.count / max) * 100}%` }} /></div>
+            <div className="mb-1 flex justify-between text-sm"><span className="text-cocoa-700">{r.name}</span><span className="font-semibold text-cocoa-800">{r.count} {unit}</span></div>
+            <div className="h-2 rounded-full bg-cream-200"><div className="h-2 rounded-full bg-caramel-500" style={{ width: `${(r.count / max) * 100}%` }} /></div>
           </div>
         ))}
       </div>
@@ -100,23 +100,27 @@ export function HistoryTab() {
   }, []);
   void addDays;
   return (
-    <div className="card overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-cream-100 text-xs text-cocoa-400"><tr><th className="px-4 py-2.5">รอบส่ง</th><th className="px-2 py-2.5">รหัส</th><th className="px-2 py-2.5">ลูกค้า</th><th className="px-2 py-2.5">ถ้วย</th><th className="px-2 py-2.5 text-right">ยอด</th><th className="px-4 py-2.5">สถานะ</th></tr></thead>
-        <tbody className="divide-y divide-cream-200">
-          {orders.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-cocoa-400">ยังไม่มีประวัติ (14 วันล่าสุด)</td></tr>}
+    <div className="card overflow-hidden">
+      {orders.length === 0 ? (
+        <div className="p-10 text-center text-sm text-cocoa-400">ยังไม่มีประวัติ (14 วันล่าสุด)</div>
+      ) : (
+        <div className="divide-y divide-cream-200">
           {orders.map((o) => (
-            <tr key={o.code}>
-              <td className="px-4 py-2.5">{thaiDate(o.slot_date)} {o.slot_time}</td>
-              <td className="px-2 py-2.5 text-xs text-cocoa-400">{o.code}</td>
-              <td className="px-2 py-2.5">{o.nickname} <span className="text-xs text-cocoa-400">· {o.dorm}</span></td>
-              <td className="px-2 py-2.5">{cupCount(o.items)}</td>
-              <td className="px-2 py-2.5 text-right font-semibold">{money(o.total)}</td>
-              <td className="px-4 py-2.5"><span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${o.status === "cancelled" ? "bg-berry-100 text-berry-700" : "bg-sage-100 text-sage-700"}`}>{STATUS_LABEL[o.status]}</span></td>
-            </tr>
+            <div key={o.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
+              <div>
+                <div className="font-semibold text-cocoa-800">{o.nickname} <span className="font-normal text-cocoa-400">· {o.code}</span></div>
+                <div className="text-xs text-cocoa-500">{thaiDate(o.slot_date)} {o.slot_time} น. · {o.dorm} · {cupCount(o.items)} ถ้วย</div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="font-cute text-base font-bold text-cocoa-800">{money(o.total)}</span>
+                <span className={`rounded-full border px-3 py-0.5 text-xs font-semibold ${o.status === "cancelled" ? "border-berry-100 bg-berry-50 text-berry-700" : "border-cream-300 bg-cream-50 text-cocoa-700"}`}>
+                  {STATUS_LABEL[o.status]}
+                </span>
+              </div>
+            </div>
           ))}
-        </tbody>
-      </table>
+        </div>
+      )}
     </div>
   );
 }

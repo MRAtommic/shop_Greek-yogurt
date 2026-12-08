@@ -14,7 +14,7 @@ type Props = {
   circle?: { lat: number; lng: number; radiusKm: number } | null;
   /** change `n` to fly the map to a point (and move the pin when `setPin`) */
   flyTo?: { lat: number; lng: number; n: number; setPin?: boolean } | null;
-  height?: number;
+  heightClass?: string;
   shopPin?: LatLng | null;
   /** extra dorm markers (clickable) */
   markers?: { name: string; lat: number; lng: number }[];
@@ -30,7 +30,7 @@ const pinHtml = (color: string, kind: "drop" | "shop" = "drop") => `
   </svg>
 </div>`;
 
-export default function MapPicker({ center, value, onChange, circle, flyTo, height = 320, shopPin, markers }: Props) {
+export default function MapPicker({ center, value, onChange, circle, flyTo, heightClass = "h-[260px] sm:h-[320px]", shopPin, markers }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const pin = useRef<L.Marker | null>(null);
@@ -139,5 +139,5 @@ export default function MapPicker({ center, value, onChange, circle, flyTo, heig
     if (flyTo.setPin) m._place?.(flyTo);
   }, [flyTo?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={el} style={{ height }} className="w-full border border-cream-300 shadow-soft" />;
+  return <div ref={el} className={`w-full border border-cream-300 shadow-soft ${heightClass}`} />;
 }

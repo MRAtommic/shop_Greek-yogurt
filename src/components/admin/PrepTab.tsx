@@ -61,12 +61,15 @@ export default function PrepTab({ orders }: { orders: OrderRow[] }) {
 function Card({ title, sub, agg, highlight }: { title: string; sub: string; agg: Agg; highlight?: boolean }) {
   const list = (m: Record<string, number>) => Object.entries(m).sort((a, b) => b[1] - a[1]);
   return (
-    <div className={`card overflow-hidden ${highlight ? "!border-caramel-400" : ""}`}>
-      <div className={`flex items-center justify-between px-6 py-4 ${highlight ? "bg-caramel-500 text-white" : "bg-cream-100"}`}>
-        <div><div className="font-cute text-xl font-bold">{title}</div><div className="text-sm opacity-85">{sub}</div></div>
+    <div className="card overflow-hidden">
+      <div className={`flex items-center justify-between border-b border-cream-300/80 px-5 py-4 sm:px-6 ${highlight ? "bg-cocoa-800 text-white" : "bg-cream-50 text-cocoa-800"}`}>
+        <div>
+          <div className="font-cute text-xl font-bold">{title}</div>
+          <div className={`text-sm ${highlight ? "text-white/75" : "text-cocoa-500"}`}>{sub}</div>
+        </div>
         <div className="text-right text-base font-bold">{agg.orders} ออเดอร์<br />{agg.cups} ถ้วย</div>
       </div>
-      <div className="grid gap-5 p-6 text-base sm:grid-cols-2">
+      <div className="grid gap-5 p-5 text-base sm:grid-cols-2 sm:p-6">
         <Block t="ถ้วย / กรีกโยเกิร์ต">
           {list(agg.sizes).map(([n, c]) => <Li key={n} k={n} v={`${c} ถ้วย`} />)}
           <Li k="กรีกรวม" v={`${(agg.yogurtG / 1000).toFixed(2)} กก. (${agg.yogurtG} ก.)`} />
@@ -87,8 +90,8 @@ function Card({ title, sub, agg, highlight }: { title: string; sub: string; agg:
 }
 
 const Block = ({ t, children }: { t: string; children: React.ReactNode }) => (
-  <div><div className="mb-1.5 font-cute font-semibold text-cocoa-700">{t}</div><div className="space-y-1">{children}</div></div>
+  <div><div className="mb-2 font-cute text-sm font-bold text-cocoa-500">{t}</div><div className="space-y-1.5">{children}</div></div>
 );
 const Li = ({ k, v }: { k: string; v: string }) => (
-  <div className="flex justify-between gap-3 border-b border-dashed border-cream-300 pb-1 last:border-0"><span className="text-cocoa-500">{k}</span><span className="font-semibold">{v}</span></div>
+  <div className="flex justify-between gap-3 border-b border-dashed border-cream-200 pb-1.5 text-sm last:border-0 sm:text-base"><span className="text-cocoa-600">{k}</span><span className="font-semibold text-cocoa-800">{v}</span></div>
 );

@@ -62,7 +62,7 @@ function Login({ onDone }: { onDone: () => void }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-cream-100 p-4">
       <form onSubmit={go} className="card w-full max-w-sm p-8 text-center">
-        <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-caramel-500 font-cute text-lg font-bold text-white shadow-soft">Y</span>
+        <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-cocoa-800 font-cute text-lg font-bold text-white">Y</span>
         <h1 className="font-cute text-2xl font-bold text-cocoa-800">ระบบหลังบ้านร้านค้า</h1>
         <p className="mb-5 mt-1 text-sm text-cocoa-400">สำหรับเจ้าของร้านเท่านั้น — กรุณากรอกรหัสผ่าน</p>
         <input autoFocus type="password" className="field text-center text-xl tracking-[0.3em]" value={pin} onChange={(e) => { setPin(e.target.value); setErr(""); }} placeholder="รหัสผ่าน" />
@@ -120,41 +120,41 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
   const slipCount = orders.filter((o) => o.status === "slip_review").length;
 
   return (
-    <div className="min-h-screen bg-cream-50">
-      <header className="sticky top-0 z-30 border-b border-cream-300 bg-white/95 backdrop-blur-sm no-print">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 font-cute text-sm font-bold text-white">Y</span>
+    <div className="min-h-screen bg-[#F9F6F1]">
+      <header className="sticky top-0 z-30 border-b border-cream-300/80 bg-white/95 backdrop-blur-sm no-print">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-cocoa-800 font-cute text-sm font-bold text-white">Y</span>
             <div className="font-cute font-bold leading-tight text-cocoa-800">
               หลังบ้าน<span className="block text-[11px] font-medium text-cocoa-400">กรีกโยเกิร์ต · @yogreek._yogurt</span>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem("yg_sound", v ? "1" : "0"); if (v) beep(); }} className="btn-soft btn-sm">
-              {sound ? <Volume2 className="h-3.5 w-3.5 text-sage-600" /> : <VolumeX className="h-3.5 w-3.5 text-cocoa-400" />}
+              {sound ? <Volume2 className="h-3.5 w-3.5 text-cocoa-600" /> : <VolumeX className="h-3.5 w-3.5 text-cocoa-400" />}
               {sound ? "เสียงเปิด" : "เสียงปิด"}
             </button>
-            <button onClick={toggleShop} className={`btn-sm btn ${shopOpen ? "bg-sage-600 text-white" : "bg-berry-600 text-white"}`}>
-              <span className={`h-2 w-2 rounded-full ${shopOpen ? "bg-white" : "bg-white/70"}`} />
-              {shopOpen ? "ร้านเปิดรับออเดอร์" : "ร้านปิดชั่วคราว"}
+            <button onClick={toggleShop} className="btn-soft btn-sm">
+              <span className={`h-2 w-2 rounded-full ${shopOpen ? "bg-sage-600" : "bg-berry-600"}`} />
+              {shopOpen ? "ร้านเปิดอยู่" : "ร้านปิดชั่วคราว"}
             </button>
             <Link href="/" target="_blank" className="btn-soft btn-sm">
-              ดูหน้าร้าน <ExternalLink className="h-3 w-3" />
+              หน้าร้าน <ExternalLink className="h-3 w-3" />
             </Link>
             <button onClick={onLogout} className="btn-soft btn-sm">
               <LogOut className="h-3.5 w-3.5" /> ล็อกหน้าจอ
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2.5">
+        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2.5">
           {TABS.map(({ id, label, Icon }) => (
             <button key={id} onClick={() => setTab(id)}
-              className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition ${tab === id ? "bg-caramel-500 text-white shadow-soft" : "text-cocoa-500 hover:bg-cream-200"}`}>
+              className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition ${tab === id ? "bg-cocoa-800 text-white" : "text-cocoa-500 hover:bg-cream-200/70"}`}>
               <Icon className="h-4 w-4" />
               {label}
               {id === "queue" && slipCount > 0 && (
-                <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${tab === id ? "bg-white text-caramel-600" : "bg-honey-400 text-cocoa-900"}`}>
-                  {slipCount} สลิป
+                <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${tab === id ? "bg-caramel-500 text-white" : "bg-cream-200 text-cocoa-700"}`}>
+                  {slipCount}
                 </span>
               )}
             </button>
@@ -164,16 +164,18 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
 
       {toast && <div className="pop fixed left-1/2 top-24 z-50 -translate-x-1/2 rounded-full bg-cocoa-800 px-6 py-3 text-sm font-semibold text-white shadow-float">{toast}</div>}
 
-      <main className="mx-auto max-w-7xl px-4 py-6">
-        {!CLOUD_SYNCED && (
-          <div className="mb-4 rounded-2xl border border-caramel-400/40 bg-caramel-50 px-4 py-3 text-xs text-cocoa-600">
-            <b>โหมด LocalStorage:</b> ข้อมูลกำลังบันทึกในเบราว์เซอร์เครื่องนี้ — ถ้าต้องการให้ลูกค้าสั่งจากมือถือแล้วออเดอร์เด้งเข้าหลังบ้านข้ามเครื่องบน GitHub Pages สามารถเชื่อม <b>Supabase ฟรี</b> ด้วยไฟล์ <code>supabase/schema.sql</code> ใน Repo ได้ทันที
-          </div>
-        )}
-        {defaultPin && tab !== "settings" && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-berry-100 bg-berry-50 px-4 py-3 text-sm font-medium text-berry-700">
-            <span>ความปลอดภัย: ตอนนี้ยังใช้รหัสผ่านเริ่มต้น (1234) อยู่ — กรุณาเปลี่ยนรหัสผ่านใหม่ทันทีเพื่อป้องกันคนอื่นเข้าหลังบ้าน</span>
-            <button className="btn-primary btn-sm" onClick={() => setTab("settings")}>เปลี่ยนรหัสผ่านเลย</button>
+      <main className="mx-auto max-w-6xl px-4 py-6">
+        {(defaultPin || !CLOUD_SYNCED) && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cream-300 bg-white px-4 py-2.5 text-xs text-cocoa-500">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {defaultPin && <span>ตอนนี้ยังใช้รหัสผ่านเริ่มต้น (1234) — แนะนำให้เปลี่ยนรหัสผ่านใหม่</span>}
+              {!CLOUD_SYNCED && <span>โหมด LocalStorage (เชื่อม Supabase ด้วย <code>supabase/schema.sql</code> เพื่อรับออเดอร์ข้ามเครื่อง)</span>}
+            </div>
+            {defaultPin && tab !== "settings" && (
+              <button className="font-semibold text-caramel-600 hover:underline" onClick={() => setTab("settings")}>
+                ไปเปลี่ยนรหัสผ่าน →
+              </button>
+            )}
           </div>
         )}
         {tab === "queue" && <QueueTab orders={orders} serverOffset={offset} onChange={load} />}

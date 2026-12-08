@@ -317,18 +317,18 @@ export default function Storefront() {
               <span className="mt-0.5 block text-[11px] text-cocoa-400">{s.shop_handle}</span>
             </span>
           </a>
-          <nav className="flex items-center gap-1.5 text-sm font-medium text-cocoa-600">
+          <nav className="flex items-center gap-1 text-xs font-medium text-cocoa-600 sm:gap-1.5 sm:text-sm">
             <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">สั่งเลย</a>
-            <button onClick={() => setTrackOpen((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 hover:bg-cream-200/70">
+            <button onClick={() => setTrackOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-cream-200/70 sm:px-3.5">
               <span>เช็กออเดอร์</span>
               {myOrders.length > 0 && (
-                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-honey-400 px-1 text-[10px] font-bold text-cocoa-900">
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-cocoa-800 px-1 text-[10px] font-bold text-white">
                   {myOrders.length}
                 </span>
               )}
             </button>
-            <a href="#cart" className="relative inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-1.5 text-cocoa-700 shadow-soft hover:bg-cream-50">
-              <ShoppingBag className="h-4 w-4 text-caramel-500" />
+            <a href="#cart" className="relative inline-flex items-center gap-1 rounded-full border border-cream-300 bg-white px-3 py-1.5 text-cocoa-700 shadow-soft hover:bg-cream-50 sm:gap-1.5 sm:px-3.5">
+              <ShoppingBag className="h-3.5 w-3.5 text-caramel-500 sm:h-4 sm:w-4" />
               <span>ตะกร้า</span>
               {cartCups > 0 && (
                 <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-caramel-500 px-1 text-[11px] font-bold text-white">
@@ -347,7 +347,7 @@ export default function Storefront() {
               <span className="text-xs font-medium text-cocoa-500">ค้นหาด้วยเลขออเดอร์ (เช่น YG...) หรือเบอร์โทรที่ใช้สั่ง</span>
               <div className="flex flex-wrap items-center gap-2">
                 <input
-                  className="field !w-60 !py-1.5 text-xs"
+                  className="field min-w-0 flex-1 !py-2 text-sm sm:!w-64 sm:!flex-none"
                   value={trackInput}
                   onChange={(e) => { setTrackInput(e.target.value); setTrackErr(""); }}
                   placeholder="เลขออเดอร์ หรือ เบอร์โทร 08x..."
@@ -387,30 +387,30 @@ export default function Storefront() {
 
       {/* hero */}
       <section className="border-b border-cream-300/60 bg-cream-50/60">
-        <div className="mx-auto grid max-w-5xl items-center gap-10 px-4 py-10 md:grid-cols-[1.05fr_0.95fr] md:py-14">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.14em] text-caramel-600 uppercase">
+        <div className="mx-auto grid max-w-5xl items-center gap-6 px-4 py-7 md:grid-cols-[1.05fr_0.95fr] md:gap-10 md:py-14">
+          <div className="order-2 md:order-1">
+            <p className="text-[11px] font-semibold tracking-[0.14em] text-caramel-600 uppercase sm:text-xs">
               {s.shop_tagline} · {s.shop_handle}
             </p>
-            <h1 className="mt-2 font-cute text-4xl font-bold leading-tight text-cocoa-800 md:text-5xl">
+            <h1 className="mt-1.5 font-cute text-3xl font-bold leading-tight text-cocoa-800 sm:text-4xl md:text-5xl">
               {s.shop_name}
             </h1>
-            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-cocoa-500">
+            <p className="mt-2.5 max-w-md text-sm leading-relaxed text-cocoa-500 sm:text-[15px]">
               เลือกผลไม้สด {need} อย่าง กราโนล่า 1 อย่าง ทำสดใหม่ตามรอบจัดส่ง
               พร้อมแถมน้ำผึ้งให้ทุกถ้วย
             </p>
             {s.announcement && (
-              <p className="mt-4 inline-block rounded-2xl border border-cream-300 bg-white px-4 py-2 text-xs font-medium text-cocoa-600">
+              <p className="mt-3.5 inline-block rounded-2xl border border-cream-300 bg-white px-3.5 py-2 text-xs font-medium text-cocoa-600">
                 {s.announcement}
               </p>
             )}
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a href="#build" className="btn-primary !px-7 !py-3 !text-base">เลือกเมนูสั่งเลย</a>
-              <span className="text-xs text-cocoa-400">Size S 59฿ · Size M 79฿</span>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <a href="#build" className="btn-primary w-full !py-3 !text-base sm:w-auto sm:!px-7">เลือกเมนูสั่งเลย</a>
+              <span className="w-full text-center text-xs text-cocoa-400 sm:w-auto sm:text-left">Size S 59฿ · Size M 79฿ · ส่งฟรีทุกหอ</span>
             </div>
           </div>
-          <div>
-            <div className="overflow-hidden rounded-[2rem] border-4 border-white shadow-card">
+          <div className="order-1 md:order-2">
+            <div className="overflow-hidden rounded-3xl border-4 border-white shadow-card md:rounded-[2rem]">
               <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={1200} height={896} priority className="h-auto w-full object-cover" />
             </div>
           </div>
@@ -479,7 +479,7 @@ export default function Storefront() {
                 <input type="checkbox" checked={dup} onChange={(e) => toggleDup(e.target.checked)} className="h-4 w-4 accent-caramel-500" />
                 เลือกผลไม้ชนิดเดียวกันซ้ำได้ (เช่น สตรอว์เบอร์รี่ ×2)
               </label>
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-wrap gap-2">
                 {fruits.map((f) => {
                   const n = fruitCount[f.id] ?? 0;
                   const full = picked >= need && n === 0;
@@ -487,7 +487,7 @@ export default function Storefront() {
                   return (
                     <div key={f.id} className="relative">
                       <button disabled={!f.available || (full && !dup) || (dup && picked >= need)} onClick={() => tapFruit(f.id)}
-                        className={`chip ${n > 0 ? "chip-on" : ""} ${!f.available ? "line-through opacity-40" : ""} ${full ? "opacity-40" : ""}`}>
+                        className={`chip min-h-[42px] ${n > 0 ? "chip-on" : ""} ${!f.available ? "line-through opacity-40" : ""} ${full ? "opacity-40" : ""}`}>
                         <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: dot }} />
                         <span>{f.name}</span>
                         {!f.available && <span className="text-[10px] font-bold text-berry-600 no-underline">หมด</span>}

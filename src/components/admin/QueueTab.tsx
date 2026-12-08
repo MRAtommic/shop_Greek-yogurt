@@ -21,29 +21,22 @@ import {
 import { api } from "./api";
 import { resolveSlipSrc } from "@/lib/clientApi";
 
-const URG_STYLE: Record<Urgency, string> = {
-  overdue: "bg-berry-600 text-white pulse-ring",
-  critical: "bg-berry-600 text-white pulse-ring",
-  soon: "bg-honey-400 text-cocoa-900",
-  normal: "bg-sage-100 text-sage-700",
+const STATUS_DOT: Record<OrderStatus, string> = {
+  awaiting_payment: "bg-cocoa-400/60",
+  slip_review: "bg-honey-500",
+  queued: "bg-caramel-500",
+  making: "bg-caramel-600",
+  ready: "bg-sage-600",
+  delivered: "bg-sage-600",
+  cancelled: "bg-berry-600",
 };
 
-const STATUS_STYLE: Record<OrderStatus, string> = {
-  awaiting_payment: "bg-cream-200 text-cocoa-600",
-  slip_review: "bg-honey-100 text-honey-600",
-  queued: "bg-caramel-100 text-caramel-700",
-  making: "bg-caramel-500 text-white",
-  ready: "bg-sage-600 text-white",
-  delivered: "bg-sage-100 text-sage-700",
-  cancelled: "bg-berry-100 text-berry-700",
-};
-
-const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; cls: string }>> = {
-  awaiting_payment: { to: "queued", label: "ได้รับเงินแล้ว", cls: "btn-soft" },
-  slip_review: { to: "queued", label: "สลิปถูกต้อง", cls: "btn-sage" },
-  queued: { to: "making", label: "เริ่มทำ", cls: "btn-primary" },
-  making: { to: "ready", label: "ทำเสร็จ", cls: "btn-honey" },
-  ready: { to: "delivered", label: "ส่งแล้ว", cls: "btn-sage" },
+const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }>> = {
+  awaiting_payment: { to: "queued", label: "ได้รับเงินแล้ว" },
+  slip_review: { to: "queued", label: "สลิปถูกต้อง" },
+  queued: { to: "making", label: "เริ่มทำ" },
+  making: { to: "ready", label: "ทำเสร็จ" },
+  ready: { to: "delivered", label: "ส่งแล้ว" },
 };
 
 export function printOrder(o: OrderRow) {
@@ -130,7 +123,7 @@ export default function QueueTab({
   if (groups.length === 0)
     return (
       <div className="card p-12 text-center text-cocoa-400">
-        <p className="font-cute text-xl font-semibold text-cocoa-500">ยังไม่มีออเดอร์ที่ต้องทำ</p>
+        <p className="font-cute text-xl font-semibold text-cocoa-600">ยังไม่มีออเดอร์ที่ต้องทำ</p>
         <p className="mt-1 text-base">ออเดอร์ใหม่จะเด้งขึ้นที่นี่พร้อมเสียงแจ้งเตือน</p>
       </div>
     );
@@ -140,34 +133,40 @@ export default function QueueTab({
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-cocoa-500">
-        เรียงตามรอบส่งที่ใกล้ถึงที่สุดขึ้นก่อน · กดที่ออเดอร์เพื่อดูรายละเอียดทั้งหมด
+      <p className="text-sm text-cocoa-400">
+        เรียงตามรอบส่งที่ใกล้ถึงที่สุดขึ้นก่อน · กดที่แถวเพื่อดูรายละเอียด
       </p>
 
       {groups.map((g) => {
         const minutes = (g.ms - nowMs) / 60000;
-        const urg = urgencyOf(minutes);
+        const urg: Urgency = urgencyOf(minutes);
+        const isUrgent = urg === "critical" || urg === "overdue";
         const cups = g.orders.filter((o) => o.status !== "awaiting_payment").reduce((s, o) => s + cupCount(o.items), 0);
+
         return (
-          <section key={g.slotId} className={`card overflow-hidden ${urg === "critical" || urg === "overdue" ? "!border-berry-600/60" : ""}`}>
-            {/* Slot Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cream-300 bg-cream-100 px-6 py-4">
+          <section key={g.slotId} className="card overflow-hidden">
+            {/* Calm Slot Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cream-300/80 bg-cream-50 px-6 py-4">
               <div className="flex items-center gap-4">
                 <span className="font-cute text-3xl font-bold text-cocoa-800">{g.time} น.</span>
-                <div className="text-sm leading-snug text-cocoa-600">
-                  <div className="font-semibold">{thaiDate(g.date, today)}</div>
-                  <div>{g.orders.length} ออเดอร์ · {cups} ถ้วยที่ยืนยันแล้ว</div>
+                <div className="text-sm leading-snug text-cocoa-500">
+                  <div className="font-semibold text-cocoa-700">{thaiDate(g.date, today)}</div>
+                  <div>{g.orders.length} ออเดอร์ · {cups} ถ้วย</div>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-base font-bold text-cocoa-700">{countdownText(minutes)}</span>
-                <span className={`rounded-full px-4 py-1.5 text-sm font-bold ${URG_STYLE[urg]}`}>
-                  {URGENCY_LABEL[urg]}
+                <span className={`text-base font-semibold ${isUrgent ? "text-berry-600" : "text-cocoa-500"}`}>
+                  {countdownText(minutes)}
                 </span>
+                {isUrgent && (
+                  <span className="rounded-full bg-berry-600 px-3.5 py-1 text-xs font-bold text-white">
+                    {URGENCY_LABEL[urg]}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Clean Summary Rows (Click to expand details) */}
+            {/* Clean Neutral Rows */}
             <div className="divide-y divide-cream-200">
               {g.orders.map((o) => {
                 const paid = o.status !== "awaiting_payment";
@@ -178,62 +177,64 @@ export default function QueueTab({
                 const sum = shortSummary(o);
 
                 return (
-                  <div key={o.code} className={`${!paid ? "bg-cream-50/70" : "bg-white"} ${done ? "opacity-80" : ""}`}>
-                    {/* Compact 1-Row Summary */}
+                  <div key={o.code} className={`${!paid ? "bg-cream-50/50" : "bg-white"} ${done ? "opacity-65" : ""}`}>
                     <div
                       onClick={() => setExpanded(isOpen ? null : o.code)}
-                      className="flex cursor-pointer flex-wrap items-center justify-between gap-4 px-6 py-4 transition hover:bg-cream-50/90"
+                      className="flex cursor-pointer flex-col justify-between gap-3 px-4 py-4 transition hover:bg-cream-50/70 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-4">
-                        {/* Rank */}
                         {paid ? (
-                          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-cute text-base font-bold ${rank === 1 ? "bg-caramel-500 text-white shadow-soft" : "bg-cream-200 text-cocoa-700"}`}>
+                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-cute text-sm font-bold ${rank === 1 ? "bg-cocoa-800 text-white" : "border border-cream-300 bg-cream-50 text-cocoa-600"}`}>
                             {rank}
                           </span>
                         ) : (
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cream-300 text-sm text-cocoa-400">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cream-200 text-sm text-cocoa-400">
                             —
                           </span>
                         )}
 
-                        {/* Customer + Brief Summary */}
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                             <span className="font-cute text-lg font-bold text-cocoa-800">{o.nickname}</span>
-                            <span className="text-sm font-medium text-cocoa-400">{o.code}</span>
-                            <span className="text-sm font-semibold text-cocoa-600">{o.dorm}</span>
+                            <span className="text-sm text-cocoa-400">{o.code}</span>
+                            <span className="text-sm font-medium text-cocoa-600">{o.dorm}</span>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-cocoa-600">
-                            <span className="font-semibold text-caramel-600">{sum.totalCups} ถ้วย ({sum.sizes})</span>
-                            {sum.hasAddon && <span className="rounded-full bg-honey-100 px-2.5 py-0.5 text-xs font-semibold text-honey-600">+ Add-on</span>}
-                            {o.note && <span className="rounded-full bg-cream-200 px-2.5 py-0.5 text-xs font-medium text-cocoa-600">มีหมายเหตุ</span>}
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-cocoa-500">
+                            <span className="font-semibold text-cocoa-700">{sum.totalCups} ถ้วย ({sum.sizes})</span>
+                            {sum.hasAddon && <span className="rounded-full border border-cream-300 bg-cream-50 px-2.5 py-0.5 text-xs text-cocoa-600">+ Add-on</span>}
+                            {o.note && <span className="rounded-full border border-cream-300 bg-cream-50 px-2.5 py-0.5 text-xs text-cocoa-600">มีหมายเหตุ</span>}
                           </div>
                         </div>
                       </div>
 
-                      {/* Price, Status & Actions */}
-                      <div className="flex flex-wrap items-center gap-3" onClick={(e) => e.stopPropagation()}>
-                        <span className="font-cute text-xl font-bold text-cocoa-800">{money(o.total)}</span>
-                        <span className={`rounded-full px-3.5 py-1 text-sm font-bold ${STATUS_STYLE[o.status]}`}>
+                      {/* Focused Actions: only 1 primary colored CTA per row */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-2.5" onClick={(e) => e.stopPropagation()}>
+                        <span className="mr-1 font-cute text-xl font-bold text-cocoa-800">{money(o.total)}</span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3 py-1 text-sm font-medium text-cocoa-700">
+                          <span className={`h-2 w-2 rounded-full ${STATUS_DOT[o.status]}`} />
                           {STATUS_LABEL[o.status]}
                         </span>
                         {o.has_slip ? (
                           <button
                             onClick={async () => { const src = await resolveSlipSrc(o.code); setSlip({ code: o.code, src }); }}
-                            className="btn-soft !px-3 !py-1.5 !text-sm text-caramel-600"
+                            className="btn-soft !px-3 !py-1.5 !text-sm"
                           >
-                            <Receipt className="h-4 w-4" /> สลิป
+                            <Receipt className="h-4 w-4 text-cocoa-500" /> สลิป
                           </button>
                         ) : null}
                         {nx && (
-                          <button disabled={busy === o.code} onClick={() => setStatus(o, nx.to)} className={`${nx.cls} !px-4 !py-2 !text-sm`}>
+                          <button
+                            disabled={busy === o.code}
+                            onClick={() => setStatus(o, nx.to)}
+                            className={`${o.status === "awaiting_payment" ? "btn-soft" : "btn-primary"} !px-4 !py-2 !text-sm`}
+                          >
                             {o.status === "slip_review" && <Check className="h-4 w-4" />}
                             {nx.label}
                           </button>
                         )}
                         <button
                           onClick={() => setExpanded(isOpen ? null : o.code)}
-                          className="inline-flex items-center gap-1 rounded-full border border-cream-300 bg-white px-3.5 py-2 text-sm font-semibold text-cocoa-600 hover:bg-cream-100"
+                          className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-sm font-medium text-cocoa-500 hover:bg-cream-100"
                         >
                           <span>{isOpen ? "ซ่อน" : "รายละเอียด"}</span>
                           {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -241,17 +242,16 @@ export default function QueueTab({
                       </div>
                     </div>
 
-                    {/* Expanded Detail Drawer */}
+                    {/* Expanded Detail Drawer (Clean Neutral Cards) */}
                     {isOpen && (
-                      <div className="border-t border-cream-200 bg-cream-50/90 px-6 py-5">
-                        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-                          {/* Left: Full Cup Breakdown */}
+                      <div className="border-t border-cream-200 bg-cream-50/70 px-4 py-4 sm:px-6 sm:py-5">
+                        <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
                           <div className="space-y-3">
-                            <h4 className="font-cute text-base font-bold text-cocoa-700">รายการที่ต้องทำ ({sum.totalCups} ถ้วย)</h4>
+                            <h4 className="font-cute text-sm font-bold text-cocoa-500">รายการที่ต้องทำ ({sum.totalCups} ถ้วย)</h4>
                             {o.items.map((c, i) => (
-                              <div key={i} className="rounded-2xl border border-cream-300 bg-white px-4 py-3.5 shadow-soft">
+                              <div key={i} className="rounded-2xl border border-cream-300/80 bg-white px-4 py-3.5">
                                 <div className="flex flex-wrap items-baseline gap-2.5">
-                                  <span className="rounded-lg bg-caramel-500 px-2.5 py-0.5 text-sm font-bold text-white">
+                                  <span className="rounded-lg bg-cream-200 px-2.5 py-0.5 text-sm font-bold text-cocoa-800">
                                     {c.size} × {c.qty}
                                   </span>
                                   <span className="text-base font-semibold text-cocoa-800">
@@ -270,54 +270,53 @@ export default function QueueTab({
                               </div>
                             ))}
                             {o.note && (
-                              <div className="rounded-2xl border border-honey-400/60 bg-honey-50 px-4 py-3 text-base font-medium text-cocoa-800">
-                                หมายเหตุจากลูกค้า: {o.note}
+                              <div className="rounded-2xl border border-cream-300 bg-white px-4 py-3 text-base text-cocoa-800">
+                                <span className="font-semibold">หมายเหตุ:</span> {o.note}
                               </div>
                             )}
                           </div>
 
-                          {/* Right: Contact, Address & Tools */}
                           <div className="space-y-4">
-                            <div className="rounded-2xl border border-cream-300 bg-white p-4 shadow-soft space-y-2 text-base">
-                              <h4 className="font-cute text-base font-bold text-cocoa-700">ข้อมูลผู้รับ & จัดส่ง</h4>
+                            <div className="space-y-2 rounded-2xl border border-cream-300/80 bg-white p-4 text-base">
+                              <h4 className="font-cute text-sm font-bold text-cocoa-500">ข้อมูลผู้รับ & จัดส่ง</h4>
                               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                                <a href={`tel:${o.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-caramel-600 hover:underline">
-                                  <Phone className="h-4 w-4" /> {o.phone}
+                                <a href={`tel:${o.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-cocoa-800 hover:underline">
+                                  <Phone className="h-4 w-4 text-cocoa-500" /> {o.phone}
                                 </a>
-                                {o.contact && <span className="text-cocoa-600">{o.contact_type}: {o.contact}</span>}
+                                {o.contact && <span className="text-cocoa-500">{o.contact_type}: {o.contact}</span>}
                               </div>
                               <div className="pt-1 text-base font-semibold text-cocoa-800">{o.dorm}</div>
                               <div className="text-sm text-cocoa-600">จุดนัดรับ: {o.spot}</div>
                               {o.lat != null && o.lng != null && (
                                 <div className="flex flex-wrap gap-2 pt-2">
-                                  <a className="btn-sage btn-sm" target="_blank" href={mapsNav(o.lat, o.lng)}>
+                                  <a className="btn-soft btn-sm" target="_blank" href={mapsNav(o.lat, o.lng)}>
                                     <Navigation className="h-3.5 w-3.5" /> นำทาง Google Maps
                                   </a>
                                   <a className="btn-soft btn-sm" target="_blank" href={mapsView(o.lat, o.lng)}>
-                                    <MapPin className="h-3.5 w-3.5" /> ดูหมุดบนแผนที่
+                                    <MapPin className="h-3.5 w-3.5" /> ดูหมุดแผนที่
                                   </a>
                                 </div>
                               )}
                             </div>
 
-                            <div className="rounded-2xl border border-cream-300 bg-white p-4 shadow-soft space-y-3">
+                            <div className="space-y-3 rounded-2xl border border-cream-300/80 bg-white p-4">
                               <div className="flex flex-wrap items-center gap-2">
                                 <button onClick={() => printOrder(o)} className="btn-soft btn-sm">
                                   <Printer className="h-4 w-4" /> พิมพ์ใบแปะถุง
                                 </button>
                                 {o.status === "slip_review" && (
-                                  <button onClick={() => setStatus(o, "awaiting_payment")} className="btn-danger btn-sm">
-                                    แจ้งสลิปไม่ถูกต้อง
+                                  <button onClick={() => setStatus(o, "awaiting_payment")} className="btn-soft btn-sm text-berry-700">
+                                    สลิปไม่ถูกต้อง
                                   </button>
                                 )}
-                                <button onClick={() => setStatus(o, "cancelled")} className="btn-danger btn-sm ml-auto">
+                                <button onClick={() => setStatus(o, "cancelled")} className="ml-auto text-xs font-medium text-cocoa-400 hover:text-berry-600">
                                   ยกเลิกออเดอร์
                                 </button>
                               </div>
-                              <div className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-cream-200 pt-3 text-xs">
-                                <span className="mr-1 text-cocoa-500">เปลี่ยนสถานะ:</span>
+                              <div className="flex flex-wrap items-center gap-1.5 border-t border-cream-200 pt-3 text-xs">
+                                <span className="mr-1 text-cocoa-400">สถานะ:</span>
                                 {(["slip_review", "queued", "making", "ready", "delivered"] as OrderStatus[]).map((st) => (
-                                  <button key={st} onClick={() => setStatus(o, st)} className={`rounded-full px-3 py-1 font-semibold ${o.status === st ? STATUS_STYLE[st] : "border border-cream-300 bg-cream-50 text-cocoa-600 hover:bg-cream-100"}`}>
+                                  <button key={st} onClick={() => setStatus(o, st)} className={`rounded-full px-3 py-1 font-semibold ${o.status === st ? "bg-cocoa-800 text-white" : "border border-cream-300 bg-white text-cocoa-600 hover:bg-cream-50"}`}>
                                     {STATUS_LABEL[st]}
                                   </button>
                                 ))}

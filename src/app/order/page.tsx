@@ -145,13 +145,13 @@ function OrderInner() {
               </span>
               <p className="mt-2 text-sm text-cocoa-500">{statusHint(o.status)}</p>
             </div>
-            <ol className="flex items-start justify-between gap-1">
+            <ol className="grid grid-cols-5 items-start gap-1 sm:gap-2">
               {STATUS_FLOW.map((st, i) => (
-                <li key={st} className="flex flex-1 flex-col items-center text-center">
-                  <span className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${i <= stepIdx ? "bg-sage-600 text-white" : "bg-cream-200 text-cocoa-400"} ${i === stepIdx ? "ring-4 ring-sage-100" : ""}`}>
+                <li key={st} className="flex flex-col items-center text-center">
+                  <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold sm:h-8 sm:w-8 ${i <= stepIdx ? "bg-cocoa-800 text-white" : "bg-cream-200 text-cocoa-400"} ${i === stepIdx ? "ring-4 ring-cream-200" : ""}`}>
                     {i < stepIdx ? <Check className="h-3.5 w-3.5" /> : i + 1}
                   </span>
-                  <span className={`mt-1.5 text-[11px] leading-tight ${i <= stepIdx ? "font-semibold text-sage-700" : "text-cocoa-400"}`}>{STATUS_LABEL[st]}</span>
+                  <span className={`mt-1.5 text-[10px] leading-tight sm:text-xs ${i <= stepIdx ? "font-semibold text-cocoa-800" : "text-cocoa-400"}`}>{STATUS_LABEL[st]}</span>
                 </li>
               ))}
             </ol>
@@ -181,7 +181,7 @@ function OrderInner() {
                 <img src={preview} alt="slip" className="mx-auto mb-3 max-h-56 rounded-xl border border-cream-300" />
               )}
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-              <button onClick={() => fileRef.current?.click()} disabled={uploading} className={o.has_slip ? "btn-soft" : "btn-primary"}>
+              <button onClick={() => fileRef.current?.click()} disabled={uploading} className={`${o.has_slip ? "btn-soft" : "btn-primary"} w-full !py-3 sm:w-auto sm:!px-6`}>
                 <Paperclip className="h-4 w-4" />
                 {uploading ? "กำลังส่ง…" : o.has_slip ? "ส่งสลิปใหม่" : "แนบสลิปการโอน"}
               </button>
