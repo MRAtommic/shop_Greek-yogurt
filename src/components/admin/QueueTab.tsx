@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, MapPin, MoreHorizontal, Navigation, Phone, Printer, Receipt } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, MapPin, Navigation, Phone, Printer, Receipt } from "lucide-react";
 import {
   countdownText,
   cupCount,
@@ -73,6 +73,12 @@ export function printOrder(o: OrderRow) {
   w.document.close();
 }
 
+function shortSummary(o: OrderRow) {
+  const sizes = o.items.map((c) => `${c.size.replace("Size ", "")}×${c.qty}`).join(", ");
+  const hasAddon = o.items.some((c) => c.addons.length > 0);
+  return { totalCups: cupCount(o.items), sizes, hasAddon };
+}
+
 export default function QueueTab({
   orders,
   serverOffset,
@@ -84,7 +90,7 @@ export default function QueueTab({
 }) {
   const [tick, setTick] = useState(0);
   const [slip, setSlip] = useState<{ code: string; src: string } | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
 
   useEffect(() => {
@@ -135,7 +141,7 @@ export default function QueueTab({
   return (
     <div className="space-y-6">
       <p className="text-sm text-cocoa-500">
-        เรียงตามรอบส่งที่ใกล้ถึงที่สุดขึ้นก่อน (ความสำคัญสูงสุดอยู่บนสุด) · ในรอบเดียวกันเรียงตามเวลาที่สั่ง
+        เรียงตามรอบส่งที่ใกล้ถึงที่สุดขึ้นก่อน · กดที่ออเดอร์เพื่อดูรายละเอียดทั้งหมด
       </p>
 
       {groups.map((g) => {
@@ -161,133 +167,164 @@ export default function QueueTab({
               </div>
             </div>
 
-            {/* Clean Structured Order Rows */}
-            <div className="divide-y divide-cream-300/70">
+            {/* Clean Summary Rows (Click to expand details) */}
+            <div className="divide-y divide-cream-200">
               {g.orders.map((o) => {
                 const paid = o.status !== "awaiting_payment";
                 const done = o.status === "ready";
                 if (paid) rank += 1;
                 const nx = NEXT[o.status];
+                const isOpen = expanded === o.code;
+                const sum = shortSummary(o);
 
                 return (
-                  <div key={o.code} className={`p-5 transition ${!paid ? "bg-cream-50/70" : "bg-white"} ${done ? "opacity-75" : ""}`}>
-                    <div className="grid gap-5 lg:grid-cols-[56px_210px_1fr_220px_190px] lg:items-start">
-                      {/* 1. Queue Rank */}
-                      <div className="flex items-center gap-3 lg:block">
+                  <div key={o.code} className={`${!paid ? "bg-cream-50/70" : "bg-white"} ${done ? "opacity-80" : ""}`}>
+                    {/* Compact 1-Row Summary */}
+                    <div
+                      onClick={() => setExpanded(isOpen ? null : o.code)}
+                      className="flex cursor-pointer flex-wrap items-center justify-between gap-4 px-6 py-4 transition hover:bg-cream-50/90"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-4">
+                        {/* Rank */}
                         {paid ? (
-                          <span className={`flex h-10 w-10 items-center justify-center rounded-full font-cute text-base font-bold ${rank === 1 ? "bg-caramel-500 text-white shadow-soft" : "bg-cream-200 text-cocoa-700"}`}>
+                          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-cute text-base font-bold ${rank === 1 ? "bg-caramel-500 text-white shadow-soft" : "bg-cream-200 text-cocoa-700"}`}>
                             {rank}
                           </span>
                         ) : (
-                          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-cream-300 text-sm text-cocoa-400">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cream-300 text-sm text-cocoa-400">
                             —
                           </span>
                         )}
-                        <span className="font-cute text-base font-bold text-cocoa-800 lg:hidden">{o.nickname}</span>
-                      </div>
 
-                      {/* 2. Customer Info */}
-                      <div className="space-y-1">
-                        <div className="hidden font-cute text-lg font-bold text-cocoa-800 lg:block">{o.nickname}</div>
-                        <div className="text-sm font-medium text-cocoa-400">รหัส {o.code}</div>
-                        <a href={`tel:${o.phone}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-caramel-600 hover:underline">
-                          <Phone className="h-3.5 w-3.5" /> {o.phone}
-                        </a>
-                        {o.contact && (
-                          <div className="text-sm text-cocoa-500">{o.contact_type}: {o.contact}</div>
-                        )}
-                      </div>
-
-                      {/* 3. Items to Make (Main Focus) */}
-                      <div className="space-y-2.5">
-                        {o.items.map((c, i) => (
-                          <div key={i} className="rounded-2xl border border-cream-300/80 bg-cream-50/80 px-4 py-3">
-                            <div className="flex flex-wrap items-baseline gap-2.5">
-                              <span className="rounded-lg bg-caramel-500 px-2.5 py-0.5 text-sm font-bold text-white">
-                                {c.size} × {c.qty}
-                              </span>
-                              <span className="text-base font-semibold text-cocoa-800">
-                                {c.fruits.join(" · ")}
-                              </span>
-                            </div>
-                            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                              <span className="text-cocoa-600">กราโนล่า: <b>{c.granola}</b></span>
-                              {c.addons.map((a, j) => (
-                                <span key={j} className="font-semibold text-caramel-600">
-                                  + {a.name}{a.pick ? ` (${a.pick})` : ""}
-                                </span>
-                              ))}
-                            </div>
+                        {/* Customer + Brief Summary */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <span className="font-cute text-lg font-bold text-cocoa-800">{o.nickname}</span>
+                            <span className="text-sm font-medium text-cocoa-400">{o.code}</span>
+                            <span className="text-sm font-semibold text-cocoa-600">{o.dorm}</span>
                           </div>
-                        ))}
-                        {o.note && (
-                          <div className="rounded-xl border border-honey-400/50 bg-honey-50 px-3.5 py-2 text-sm font-medium text-cocoa-700">
-                            หมายเหตุ: {o.note}
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-cocoa-600">
+                            <span className="font-semibold text-caramel-600">{sum.totalCups} ถ้วย ({sum.sizes})</span>
+                            {sum.hasAddon && <span className="rounded-full bg-honey-100 px-2.5 py-0.5 text-xs font-semibold text-honey-600">+ Add-on</span>}
+                            {o.note && <span className="rounded-full bg-cream-200 px-2.5 py-0.5 text-xs font-medium text-cocoa-600">มีหมายเหตุ</span>}
                           </div>
-                        )}
-                      </div>
-
-                      {/* 4. Delivery Address */}
-                      <div className="space-y-1.5">
-                        <div className="text-base font-bold text-cocoa-800">{o.dorm}</div>
-                        <div className="text-sm text-cocoa-600">{o.spot}</div>
-                        {o.lat != null && o.lng != null && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            <a className="inline-flex items-center gap-1 rounded-full bg-sage-50 px-3 py-1 text-xs font-semibold text-sage-700 hover:bg-sage-100" target="_blank" href={mapsNav(o.lat, o.lng)}>
-                              <Navigation className="h-3.5 w-3.5" /> นำทาง
-                            </a>
-                            <a className="inline-flex items-center gap-1 rounded-full border border-cream-300 bg-white px-3 py-1 text-xs font-medium text-cocoa-600 hover:bg-cream-50" target="_blank" href={mapsView(o.lat, o.lng)}>
-                              <MapPin className="h-3.5 w-3.5" /> แผนที่
-                            </a>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 5. Status, Slip & Actions */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cream-200 pt-3 lg:flex-col lg:items-end lg:border-0 lg:pt-0">
-                        <div className="flex items-center gap-2.5 lg:flex-col lg:items-end lg:gap-1.5">
-                          <span className="font-cute text-xl font-bold text-cocoa-800">{money(o.total)}</span>
-                          <span className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLE[o.status]}`}>
-                            {STATUS_LABEL[o.status]}
-                          </span>
-                          {o.has_slip ? (
-                            <button onClick={async () => { const src = await resolveSlipSrc(o.code); setSlip({ code: o.code, src }); }} className="inline-flex items-center gap-1 text-sm font-semibold text-caramel-600 hover:underline">
-                              <Receipt className="h-4 w-4" /> ดูสลิป
-                            </button>
-                          ) : null}
                         </div>
+                      </div>
 
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                          {nx && (
-                            <button disabled={busy === o.code} onClick={() => setStatus(o, nx.to)} className={`${nx.cls} !px-4 !py-2 !text-sm`}>
-                              {o.status === "slip_review" && <Check className="h-4 w-4" />}
-                              {nx.label}
-                            </button>
-                          )}
-                          {o.status === "slip_review" && (
-                            <button onClick={() => setStatus(o, "awaiting_payment")} className="btn-danger !px-3.5 !py-2 !text-sm">
-                              สลิปไม่ถูกต้อง
-                            </button>
-                          )}
-                          <button onClick={() => printOrder(o)} className="btn-soft !px-3 !py-2" title="พิมพ์ใบสรุปแปะถุง">
-                            <Printer className="h-4 w-4" />
+                      {/* Price, Status & Actions */}
+                      <div className="flex flex-wrap items-center gap-3" onClick={(e) => e.stopPropagation()}>
+                        <span className="font-cute text-xl font-bold text-cocoa-800">{money(o.total)}</span>
+                        <span className={`rounded-full px-3.5 py-1 text-sm font-bold ${STATUS_STYLE[o.status]}`}>
+                          {STATUS_LABEL[o.status]}
+                        </span>
+                        {o.has_slip ? (
+                          <button
+                            onClick={async () => { const src = await resolveSlipSrc(o.code); setSlip({ code: o.code, src }); }}
+                            className="btn-soft !px-3 !py-1.5 !text-sm text-caramel-600"
+                          >
+                            <Receipt className="h-4 w-4" /> สลิป
                           </button>
-                          <button onClick={() => setOpen(open === o.code ? null : o.code)} className="btn-soft !px-3 !py-2" title="เปลี่ยนสถานะอื่น">
-                            <MoreHorizontal className="h-4 w-4" />
+                        ) : null}
+                        {nx && (
+                          <button disabled={busy === o.code} onClick={() => setStatus(o, nx.to)} className={`${nx.cls} !px-4 !py-2 !text-sm`}>
+                            {o.status === "slip_review" && <Check className="h-4 w-4" />}
+                            {nx.label}
                           </button>
-                        </div>
+                        )}
+                        <button
+                          onClick={() => setExpanded(isOpen ? null : o.code)}
+                          className="inline-flex items-center gap-1 rounded-full border border-cream-300 bg-white px-3.5 py-2 text-sm font-semibold text-cocoa-600 hover:bg-cream-100"
+                        >
+                          <span>{isOpen ? "ซ่อน" : "รายละเอียด"}</span>
+                          {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                        </button>
                       </div>
                     </div>
 
-                    {open === o.code && (
-                      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl bg-cream-50 px-4 py-3 text-sm">
-                        <span className="text-cocoa-500">ตั้งสถานะ:</span>
-                        {(["slip_review", "queued", "making", "ready", "delivered"] as OrderStatus[]).map((st) => (
-                          <button key={st} onClick={() => setStatus(o, st)} className={`rounded-full px-3.5 py-1.5 font-semibold ${o.status === st ? STATUS_STYLE[st] : "border border-cream-300 bg-white text-cocoa-600"}`}>
-                            {STATUS_LABEL[st]}
-                          </button>
-                        ))}
-                        <button onClick={() => setStatus(o, "cancelled")} className="btn-danger btn-sm ml-auto">ยกเลิกออเดอร์</button>
+                    {/* Expanded Detail Drawer */}
+                    {isOpen && (
+                      <div className="border-t border-cream-200 bg-cream-50/90 px-6 py-5">
+                        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+                          {/* Left: Full Cup Breakdown */}
+                          <div className="space-y-3">
+                            <h4 className="font-cute text-base font-bold text-cocoa-700">รายการที่ต้องทำ ({sum.totalCups} ถ้วย)</h4>
+                            {o.items.map((c, i) => (
+                              <div key={i} className="rounded-2xl border border-cream-300 bg-white px-4 py-3.5 shadow-soft">
+                                <div className="flex flex-wrap items-baseline gap-2.5">
+                                  <span className="rounded-lg bg-caramel-500 px-2.5 py-0.5 text-sm font-bold text-white">
+                                    {c.size} × {c.qty}
+                                  </span>
+                                  <span className="text-base font-semibold text-cocoa-800">
+                                    {c.fruits.join(" · ")}
+                                  </span>
+                                </div>
+                                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-cocoa-600">
+                                  <span>กราโนล่า: <b className="text-cocoa-800">{c.granola}</b></span>
+                                  <span>แถม: น้ำผึ้ง {c.qty} กระปุก</span>
+                                  {c.addons.map((a, j) => (
+                                    <span key={j} className="font-semibold text-caramel-600">
+                                      + {a.name}{a.pick ? ` (${a.pick})` : ""}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                            {o.note && (
+                              <div className="rounded-2xl border border-honey-400/60 bg-honey-50 px-4 py-3 text-base font-medium text-cocoa-800">
+                                หมายเหตุจากลูกค้า: {o.note}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Right: Contact, Address & Tools */}
+                          <div className="space-y-4">
+                            <div className="rounded-2xl border border-cream-300 bg-white p-4 shadow-soft space-y-2 text-base">
+                              <h4 className="font-cute text-base font-bold text-cocoa-700">ข้อมูลผู้รับ & จัดส่ง</h4>
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                                <a href={`tel:${o.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-caramel-600 hover:underline">
+                                  <Phone className="h-4 w-4" /> {o.phone}
+                                </a>
+                                {o.contact && <span className="text-cocoa-600">{o.contact_type}: {o.contact}</span>}
+                              </div>
+                              <div className="pt-1 text-base font-semibold text-cocoa-800">{o.dorm}</div>
+                              <div className="text-sm text-cocoa-600">จุดนัดรับ: {o.spot}</div>
+                              {o.lat != null && o.lng != null && (
+                                <div className="flex flex-wrap gap-2 pt-2">
+                                  <a className="btn-sage btn-sm" target="_blank" href={mapsNav(o.lat, o.lng)}>
+                                    <Navigation className="h-3.5 w-3.5" /> นำทาง Google Maps
+                                  </a>
+                                  <a className="btn-soft btn-sm" target="_blank" href={mapsView(o.lat, o.lng)}>
+                                    <MapPin className="h-3.5 w-3.5" /> ดูหมุดบนแผนที่
+                                  </a>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="rounded-2xl border border-cream-300 bg-white p-4 shadow-soft space-y-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button onClick={() => printOrder(o)} className="btn-soft btn-sm">
+                                  <Printer className="h-4 w-4" /> พิมพ์ใบแปะถุง
+                                </button>
+                                {o.status === "slip_review" && (
+                                  <button onClick={() => setStatus(o, "awaiting_payment")} className="btn-danger btn-sm">
+                                    แจ้งสลิปไม่ถูกต้อง
+                                  </button>
+                                )}
+                                <button onClick={() => setStatus(o, "cancelled")} className="btn-danger btn-sm ml-auto">
+                                  ยกเลิกออเดอร์
+                                </button>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-cream-200 pt-3 text-xs">
+                                <span className="mr-1 text-cocoa-500">เปลี่ยนสถานะ:</span>
+                                {(["slip_review", "queued", "making", "ready", "delivered"] as OrderStatus[]).map((st) => (
+                                  <button key={st} onClick={() => setStatus(o, st)} className={`rounded-full px-3 py-1 font-semibold ${o.status === st ? STATUS_STYLE[st] : "border border-cream-300 bg-cream-50 text-cocoa-600 hover:bg-cream-100"}`}>
+                                    {STATUS_LABEL[st]}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
