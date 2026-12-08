@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="18" fill="#C45D32"/>
+  <!-- Minimal Greek yogurt scoop -->
+  <path d="M18 33c0-7.7 6.3-14 14-14s14 6.3 14 14H18z" fill="#FFFDF9"/>
+  <!-- Small honey drop accent -->
+  <circle cx="40" cy="22" r="4" fill="#EBB042"/>
+  <!-- Minimal ceramic bowl -->
+  <path d="M13 34h38c0 9.8-7.4 17-19 17s-19-7.2-19-17z" fill="#F3EADA"/>
+  <rect x="24" y="49" width="16" height="3.5" rx="1.75" fill="#E8DBC5"/>
+</svg>
