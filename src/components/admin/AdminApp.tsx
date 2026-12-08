@@ -63,11 +63,11 @@ function Login({ onDone }: { onDone: () => void }) {
     <div className="flex min-h-screen items-center justify-center bg-cream-100 p-4">
       <form onSubmit={go} className="card w-full max-w-sm p-8 text-center">
         <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-caramel-500 font-cute text-lg font-bold text-white shadow-soft">Y</span>
-        <h1 className="font-cute text-2xl font-bold text-cocoa-800">หลังบ้านร้านกรีกโยเกิร์ต</h1>
-        <p className="mb-5 mt-1 text-sm text-cocoa-400">ใส่ PIN เพื่อเข้าจัดการร้าน</p>
-        <input autoFocus type="password" inputMode="numeric" className="field text-center text-2xl tracking-[0.5em]" value={pin} onChange={(e) => { setPin(e.target.value); setErr(""); }} placeholder="••••" />
-        {err && <p className="mt-3 rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{err}</p>}
-        <button className="btn-primary mt-4 w-full !py-3" disabled={!pin}>เข้าสู่ระบบ</button>
+        <h1 className="font-cute text-2xl font-bold text-cocoa-800">ระบบหลังบ้านร้านค้า</h1>
+        <p className="mb-5 mt-1 text-sm text-cocoa-400">สำหรับเจ้าของร้านเท่านั้น — กรุณากรอกรหัสผ่าน</p>
+        <input autoFocus type="password" className="field text-center text-xl tracking-[0.3em]" value={pin} onChange={(e) => { setPin(e.target.value); setErr(""); }} placeholder="รหัสผ่าน" />
+        {err && <p className="mt-3 rounded-xl bg-berry-50 px-3 py-2 text-sm font-medium text-berry-700">{err}</p>}
+        <button className="btn-primary mt-4 w-full !py-3 text-base" disabled={!pin}>เข้าสู่ระบบ</button>
         <Link href="/" className="mt-4 inline-block text-xs text-cocoa-400 hover:underline">← กลับหน้าร้าน</Link>
       </form>
     </div>
@@ -142,7 +142,7 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
               ดูหน้าร้าน <ExternalLink className="h-3 w-3" />
             </Link>
             <button onClick={onLogout} className="btn-soft btn-sm">
-              <LogOut className="h-3.5 w-3.5" /> ออก
+              <LogOut className="h-3.5 w-3.5" /> ล็อกหน้าจอ
             </button>
           </div>
         </div>
@@ -171,9 +171,9 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
           </div>
         )}
         {defaultPin && tab !== "settings" && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-honey-400/50 bg-honey-50 px-4 py-3 text-sm text-honey-600">
-            <span>ยังใช้ PIN เริ่มต้น (1234) และพร้อมเพย์ตัวอย่างอยู่ — แนะนำให้ไปตั้งค่าเลขพร้อมเพย์จริงและเปลี่ยน PIN</span>
-            <button className="btn-honey btn-sm" onClick={() => setTab("settings")}>ไปตั้งค่า</button>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-berry-100 bg-berry-50 px-4 py-3 text-sm font-medium text-berry-700">
+            <span>ความปลอดภัย: ตอนนี้ยังใช้รหัสผ่านเริ่มต้น (1234) อยู่ — กรุณาเปลี่ยนรหัสผ่านใหม่ทันทีเพื่อป้องกันคนอื่นเข้าหลังบ้าน</span>
+            <button className="btn-primary btn-sm" onClick={() => setTab("settings")}>เปลี่ยนรหัสผ่านเลย</button>
           </div>
         )}
         {tab === "queue" && <QueueTab orders={orders} serverOffset={offset} onChange={load} />}

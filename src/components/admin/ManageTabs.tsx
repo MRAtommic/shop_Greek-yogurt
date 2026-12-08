@@ -254,8 +254,8 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
       </div>
 
       <div className="card p-5">
-        <h3 className="mb-3 font-cute text-lg font-semibold">PIN เข้าหลังบ้าน</h3>
-        <div className="max-w-xs"><F l="ตั้ง PIN ใหม่ (ตัวเลข 4-12 หลัก, เว้นว่างถ้าไม่เปลี่ยน)" v={newPin} on={(v) => setNewPin(v.replace(/\D/g, ""))} /></div>
+        <h3 className="mb-3 font-cute text-lg font-semibold">รหัสผ่านเข้าหลังบ้าน</h3>
+        <div className="max-w-sm"><F l="ตั้งรหัสผ่านใหม่ (4-32 ตัวอักษรหรือตัวเลข, เว้นว่างถ้าไม่เปลี่ยน)" v={newPin} on={(v) => setNewPin(v.trim())} /></div>
       </div>
 
       <div className="sticky bottom-4 z-20 flex items-center justify-end gap-3">

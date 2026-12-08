@@ -25,6 +25,7 @@ export const HAS_SUPABASE = !!(SB_URL && SB_KEY);
 
 const LS_KEY = "yg_static_db_v1";
 const ADMIN_AUTH_KEY = "yg_static_admin_v1";
+const ADMIN_DEFAULT_KEY = "yg_static_default_pin_v1";
 
 type SlotRec = { id: number; date: string; time: string; open: number; is_demo: number };
 type StoreData = {
@@ -475,19 +476,34 @@ export async function staticRequest(
 
     // Admin session
     if (pathname === "/api/admin/session") {
-      const st = HAS_SUPABASE ? null : readLS();
-      const settings = HAS_SUPABASE ? await sbSettingsMap() : st!.settings;
       if (method === "GET") {
         const authed = sessionStorage.getItem(ADMIN_AUTH_KEY) === "1";
-        return { ok: true, status: 200, data: { authed, defaultPin: authed && settings.admin_pin === "1234" } };
+        let defaultPin = false;
+        if (authed) {
+          if (HAS_SUPABASE) defaultPin = sessionStorage.getItem(ADMIN_DEFAULT_KEY) === "1";
+          else defaultPin = readLS().settings.admin_pin === "1234";
+        }
+        return { ok: true, status: 200, data: { authed, defaultPin } };
       }
       if (method === "POST") {
-        if (String(b.pin ?? "") !== settings.admin_pin) return fail(401, "PIN ไม่ถูกต้อง");
+        const pin = String(b.pin ?? "");
+        if (HAS_SUPABASE) {
+          const res = await sb<{ ok: boolean; is_default: boolean }>("/rpc/verify_admin_pin", {
+            method: "POST",
+            body: JSON.stringify({ input_pin: pin }),
+          });
+          if (!res?.ok) return fail(401, "รหัสผ่านไม่ถูกต้อง");
+          sessionStorage.setItem(ADMIN_AUTH_KEY, "1");
+          sessionStorage.setItem(ADMIN_DEFAULT_KEY, res.is_default ? "1" : "0");
+          return { ok: true, status: 200, data: { ok: true } };
+        }
+        if (pin !== readLS().settings.admin_pin) return fail(401, "รหัสผ่านไม่ถูกต้อง");
         sessionStorage.setItem(ADMIN_AUTH_KEY, "1");
         return { ok: true, status: 200, data: { ok: true } };
       }
       if (method === "DELETE") {
         sessionStorage.removeItem(ADMIN_AUTH_KEY);
+        sessionStorage.removeItem(ADMIN_DEFAULT_KEY);
         return { ok: true, status: 200, data: { ok: true } };
       }
     }
@@ -666,8 +682,14 @@ export async function staticRequest(
         for (const [k, v] of Object.entries(b)) {
           if (v === undefined) continue;
           if (k === "new_pin" && v) {
-            if (!/^\d{4,12}$/.test(String(v))) return fail(400, "PIN ต้องเป็นตัวเลข 4-12 หลัก");
-            updates.admin_pin = String(v);
+            const np = String(v);
+            if (np.length < 4 || np.length > 32) return fail(400, "รหัสผ่านต้องยาว 4-32 ตัวอักษร");
+            if (HAS_SUPABASE) {
+              await sb("/rpc/change_admin_pin", { method: "POST", body: JSON.stringify({ new_pin: np }) });
+              sessionStorage.setItem(ADMIN_DEFAULT_KEY, np === "1234" ? "1" : "0");
+            } else {
+              updates.admin_pin = np;
+            }
           } else if (k === "shop_open") {
             updates.shop_open = v === true || v === "1" || v === "true" ? "1" : "0";
           } else if (k === "promptpay_id") {

@@ -38,7 +38,8 @@ export async function PUT(req: Request) {
     setSetting(k, v);
   }
   if (typeof b.new_pin === "string" && b.new_pin) {
-    if (!/^\d{4,12}$/.test(b.new_pin)) return NextResponse.json({ error: "PIN ต้องเป็นตัวเลข 4-12 หลัก" }, { status: 400 });
+    if (b.new_pin.length < 4 || b.new_pin.length > 32)
+      return NextResponse.json({ error: "รหัสผ่านต้องยาว 4-32 ตัวอักษร" }, { status: 400 });
     setSetting("admin_pin", b.new_pin);
   }
   return NextResponse.json({ ok: true });

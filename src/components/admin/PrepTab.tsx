@@ -49,7 +49,7 @@ export default function PrepTab({ orders }: { orders: OrderRow[] }) {
   const today = bkk().date;
   return (
     <div className="space-y-5">
-      <p className="text-xs text-cocoa-400">นับเฉพาะออเดอร์ที่ยังไม่ทำเสร็จ (รอตรวจสลิป / รอทำ / กำลังทำ) — ออเดอร์ที่ยังไม่โอนไม่รวม</p>
+      <p className="text-sm text-cocoa-500">นับเฉพาะออเดอร์ที่ยังไม่ทำเสร็จ (รอตรวจสลิป / รอทำ / กำลังทำ) — ออเดอร์ที่ยังไม่โอนไม่รวม</p>
       <div className="grid gap-5 md:grid-cols-2">
         {groups.map((g) => <Card key={`${g.date}${g.time}`} title={`รอบ ${g.time} น.`} sub={thaiDate(g.date, today)} agg={g.agg} />)}
       </div>
@@ -62,11 +62,11 @@ function Card({ title, sub, agg, highlight }: { title: string; sub: string; agg:
   const list = (m: Record<string, number>) => Object.entries(m).sort((a, b) => b[1] - a[1]);
   return (
     <div className={`card overflow-hidden ${highlight ? "!border-caramel-400" : ""}`}>
-      <div className={`flex items-center justify-between px-5 py-3 ${highlight ? "bg-caramel-500 text-white" : "bg-cream-100"}`}>
-        <div><div className="font-cute text-lg font-bold">{title}</div><div className="text-xs opacity-80">{sub}</div></div>
-        <div className="text-right text-sm font-semibold">{agg.orders} ออเดอร์<br />{agg.cups} ถ้วย</div>
+      <div className={`flex items-center justify-between px-6 py-4 ${highlight ? "bg-caramel-500 text-white" : "bg-cream-100"}`}>
+        <div><div className="font-cute text-xl font-bold">{title}</div><div className="text-sm opacity-85">{sub}</div></div>
+        <div className="text-right text-base font-bold">{agg.orders} ออเดอร์<br />{agg.cups} ถ้วย</div>
       </div>
-      <div className="grid gap-4 p-5 text-sm sm:grid-cols-2">
+      <div className="grid gap-5 p-6 text-base sm:grid-cols-2">
         <Block t="ถ้วย / กรีกโยเกิร์ต">
           {list(agg.sizes).map(([n, c]) => <Li key={n} k={n} v={`${c} ถ้วย`} />)}
           <Li k="กรีกรวม" v={`${(agg.yogurtG / 1000).toFixed(2)} กก. (${agg.yogurtG} ก.)`} />

@@ -55,16 +55,55 @@ create table if not exists orders (
   updated_at text not null
 );
 
--- Enable open REST access for anon key (adjust RLS policies if you add Supabase Auth later)
+create table if not exists admin_secrets (
+  id integer primary key default 1,
+  pin text not null
+);
+
+-- Enable REST access for public storefront & orders; keep admin_secrets completely locked from direct reads
 alter table items enable row level security;
 alter table settings enable row level security;
 alter table slots enable row level security;
 alter table orders enable row level security;
+alter table admin_secrets enable row level security;
 
 create policy "anon_all_items" on items for all using (true) with check (true);
 create policy "anon_all_settings" on settings for all using (true) with check (true);
 create policy "anon_all_slots" on slots for all using (true) with check (true);
 create policy "anon_all_orders" on orders for all using (true) with check (true);
+create policy "deny_all_admin_secrets" on admin_secrets for all using (false) with check (false);
+
+insert into admin_secrets(id, pin) values (1, '1234') on conflict (id) do nothing;
+
+create or replace function verify_admin_pin(input_pin text)
+returns jsonb
+language plpgsql
+security definer
+as $$
+declare
+  real_pin text;
+begin
+  select pin into real_pin from admin_secrets where id = 1;
+  return jsonb_build_object(
+    'ok', coalesce(real_pin = input_pin, false),
+    'is_default', coalesce(real_pin = '1234', false)
+  );
+end;
+$$;
+
+create or replace function change_admin_pin(new_pin text)
+returns boolean
+language plpgsql
+security definer
+as $$
+begin
+  if length(coalesce(new_pin, '')) < 4 then
+    return false;
+  end if;
+  update admin_secrets set pin = new_pin where id = 1;
+  return true;
+end;
+$$;
 
 insert into items(kind,name,emoji,price,available,sort,image,pick_from,grams,note) values
   ('size','Size S','🥣',59,1,1,'/images/size-s-base.jpg',null,40,'กรีกโยเกิร์ต 40 กรัม'),
@@ -89,7 +128,6 @@ insert into settings(key, value) values
   ('closed_message', 'ร้านพักผ่อนชั่วคราวนะคะ กลับมาเปิดรับออเดอร์เร็วๆ นี้'),
   ('promptpay_id', '0812345678'),
   ('promptpay_name', 'yogreek._yogurt'),
-  ('admin_pin', '1234'),
   ('lat', '13.7563'),
   ('lng', '100.5018'),
   ('radius_km', '5'),

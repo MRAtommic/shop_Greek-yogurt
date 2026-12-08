@@ -753,7 +753,6 @@ export default function Storefront() {
       <footer className="mx-auto mt-16 max-w-5xl px-4 text-center text-xs text-cocoa-400">
         <p className="font-cute text-sm font-semibold text-cocoa-500">{s.shop_name} · {s.shop_handle}</p>
         <p className="mt-1">ทำสดใหม่ ส่งเป็นรอบ · ทักถามได้ที่ IG {s.shop_handle}</p>
-        <Link href="/admin" className="mt-4 inline-block opacity-45 hover:opacity-100">สำหรับร้านค้า</Link>
       </footer>
 
       {cartCups > 0 && (
