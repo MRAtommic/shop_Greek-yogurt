@@ -348,7 +348,7 @@ export default function Storefront() {
           </div>
           <div>
             <div className="overflow-hidden rounded-[2rem] border-4 border-white shadow-card">
-              <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={376} height={230} priority className="h-auto w-full object-cover" />
+              <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={1200} height={896} priority className="h-auto w-full object-cover" />
             </div>
           </div>
         </div>
