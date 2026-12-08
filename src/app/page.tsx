@@ -401,24 +401,32 @@ export default function Storefront() {
 
       {/* hero */}
       <section className="border-b border-cream-300/60 bg-cream-50/60">
-        <div className="mx-auto grid max-w-5xl items-center gap-6 px-4 py-7 md:grid-cols-[1.05fr_0.95fr] md:gap-10 md:py-14">
+        <div className="mx-auto grid max-w-5xl items-center gap-6 px-4 py-8 md:grid-cols-[1.05fr_0.95fr] md:gap-10 md:py-14">
           <div className="order-2 md:order-1">
-            <p className="text-[11px] font-semibold tracking-[0.14em] text-caramel-600 uppercase sm:text-xs">
-              {s.shop_tagline} · {s.shop_handle}
-            </p>
-            <h1 className="mt-1.5 font-cute text-3xl font-bold leading-tight text-cocoa-800 sm:text-4xl md:text-5xl">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold tracking-wide text-caramel-600">
+              <span>{s.shop_tagline}</span>
+              <span aria-hidden="true">·</span>
+              {igUrl(s.shop_handle) ? (
+                <a href={igUrl(s.shop_handle)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
+                  <Instagram className="h-3.5 w-3.5" /> {s.shop_handle}
+                </a>
+              ) : (
+                <span>{s.shop_handle}</span>
+              )}
+            </div>
+            <h1 className="mt-3.5 font-cute text-3xl font-bold leading-[1.35] text-cocoa-800 sm:text-4xl md:text-5xl">
               {s.shop_name}
             </h1>
-            <p className="mt-2.5 max-w-md text-sm leading-relaxed text-cocoa-500 sm:text-[15px]">
+            <p className="mt-4 max-w-md text-sm leading-[1.75] text-cocoa-500 sm:text-[15px]">
               เลือกผลไม้สด {need} อย่าง กราโนล่า 1 อย่าง ทำสดใหม่ตามรอบจัดส่ง
               พร้อมแถมน้ำผึ้งให้ทุกถ้วย
             </p>
             {s.announcement && (
-              <p className="mt-3.5 inline-block rounded-2xl border border-cream-300 bg-white px-3.5 py-2 text-xs font-medium text-cocoa-600">
+              <p className="mt-5 inline-block rounded-2xl border border-cream-300 bg-white px-4 py-2 text-xs leading-relaxed font-medium text-cocoa-600">
                 {s.announcement}
               </p>
             )}
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <a href="#build" className="btn-primary w-full !py-3 !text-base sm:w-auto sm:!px-7">เลือกเมนูสั่งเลย</a>
               <span className="w-full text-center text-xs text-cocoa-400 sm:w-auto sm:text-left">Size S 59฿ · Size M 79฿ · ส่งฟรีทุกหอ</span>
             </div>

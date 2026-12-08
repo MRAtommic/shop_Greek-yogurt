@@ -182,7 +182,14 @@ function createSeed(): StoreData {
 function readLS(): StoreData {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return JSON.parse(raw) as StoreData;
+    if (raw) {
+      const parsed = JSON.parse(raw) as StoreData;
+      if (parsed.settings?.announcement?.includes("🛵")) {
+        parsed.settings.announcement = parsed.settings.announcement.replace(/\s*🛵\s*/g, " · ");
+        localStorage.setItem(LS_KEY, JSON.stringify(parsed));
+      }
+      return parsed;
+    }
   } catch { /* ignore */ }
   const seed = createSeed();
   localStorage.setItem(LS_KEY, JSON.stringify(seed));
