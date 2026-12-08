@@ -31,11 +31,11 @@ const pinHtml = (color: string, kind: "drop" | "shop" = "drop") => `
   </svg>
 </div>`;
 
-const STREET_URL = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+const STREET_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const SAT_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type GWindow = Window & { google?: any; __ygGmapsPromise?: Promise<any> };
+type GWindow = Window & { google?: any; __ygGmapsPromise?: Promise<any>; gm_authFailure?: () => void };
 
 function loadGoogleMaps(key: string) {
   const w = window as GWindow;
@@ -61,6 +61,8 @@ export default function MapPicker(props: Props) {
   useEffect(() => {
     if (!key) { setGmapsReady(false); setGmapsFailed(false); return; }
     let live = true;
+    const w = window as GWindow;
+    w.gm_authFailure = () => { if (live) setGmapsFailed(true); };
     loadGoogleMaps(key)
       .then(() => { if (live) { setGmapsReady(true); setGmapsFailed(false); } })
       .catch(() => { if (live) setGmapsFailed(true); });
@@ -287,7 +289,7 @@ function LeafletMapView({
     const m = L.map(el.current, { center: [center.lat, center.lng], zoom: 16, zoomControl: true, attributionControl: true });
     tile.current = L.tileLayer(STREET_URL, {
       maxZoom: 19,
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m);
 
     const place = (p: LatLng) => {
@@ -327,7 +329,7 @@ function LeafletMapView({
     tile.current?.remove();
     tile.current = L.tileLayer(sat ? SAT_URL : STREET_URL, {
       maxZoom: 19,
-      attribution: sat ? "&copy; Esri" : "&copy; OpenStreetMap &copy; CARTO",
+      attribution: sat ? "&copy; Esri" : "&copy; OpenStreetMap",
     }).addTo(m);
   }, [sat]);
 

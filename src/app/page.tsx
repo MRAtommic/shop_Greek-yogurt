@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
   Clock,
   Instagram,
@@ -14,6 +16,7 @@ import {
   Minus,
   Plus,
   ShoppingBag,
+  Trash2,
   User,
 } from "lucide-react";
 import {
@@ -33,7 +36,7 @@ import type { LatLng } from "@/components/MapPicker";
 
 const MapPicker = dynamic(() => import("@/components/MapPicker"), {
   ssr: false,
-  loading: () => <div className="h-[320px] animate-pulse rounded-2xl bg-cream-200" />,
+  loading: () => <div className="h-[260px] sm:h-[320px] animate-pulse rounded-2xl bg-cream-200" />,
 });
 
 type MenuData = {
@@ -55,7 +58,6 @@ const MY_ORDERS_KEY = "yg_my_orders_v1";
 type SavedOrder = { code: string; total: number; slotDate?: string; slotTime?: string };
 type PhoneOrder = { code: string; slot_date: string; slot_time: string; total: number; status: OrderStatus; cups: number };
 
-// Subtle natural color dots for fruits (replaces cartoon emojis)
 const FRUIT_DOT: Record<string, string> = {
   บลูเบอร์รี่: "#4A568C",
   สตรอว์เบอร์รี่: "#C94A4A",
@@ -70,6 +72,7 @@ export default function Storefront() {
   const router = useRouter();
   const [menu, setMenu] = useState<MenuData | null>(null);
   const [loadErr, setLoadErr] = useState("");
+  const [stage, setStage] = useState<"menu" | "checkout">("menu");
 
   // builder
   const [sizeId, setSizeId] = useState<number | null>(null);
@@ -79,6 +82,7 @@ export default function Storefront() {
   const [addonOn, setAddonOn] = useState<Record<number, { pick?: number }>>({});
   const [qty, setQty] = useState(1);
   const [builderMsg, setBuilderMsg] = useState("");
+  const [addedToast, setAddedToast] = useState(false);
 
   // cart + checkout
   const [cart, setCart] = useState<CupInput[]>([]);
@@ -110,7 +114,11 @@ export default function Storefront() {
       if (!r.ok) throw new Error();
       const d = r.data;
       setMenu(d);
-      setDateSel((cur) => cur || d.today);
+      setDateSel((cur) => {
+        if (cur) return cur;
+        const firstWithSlots = d.dates.find((x) => x.slots.some((s) => s.open));
+        return firstWithSlots?.date ?? d.today;
+      });
       setSizeId((cur) => cur ?? d.items.find((i) => i.kind === "size" && i.available)?.id ?? null);
     } catch {
       setLoadErr("โหลดเมนูไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้งนะคะ");
@@ -189,7 +197,7 @@ export default function Storefront() {
     if (!v) setFruitCount({});
   }
 
-  function addToCart() {
+  function addToCart(goCheckout = false) {
     if (!sizeId) return setBuilderMsg("เลือกไซส์ก่อนนะคะ");
     if (picked !== need) return setBuilderMsg(`เลือกผลไม้ให้ครบ ${need} อย่างก่อนนะคะ (ตอนนี้ ${picked})`);
     if (!granolaId) return setBuilderMsg("เลือกกราโนล่า 1 อย่างด้วยนะคะ");
@@ -202,7 +210,19 @@ export default function Storefront() {
     const flat = Object.entries(fruitCount).flatMap(([id, n]) => Array(n).fill(Number(id)));
     setCart((c) => [...c, { sizeId, fruits: flat, granolaId, addons: ad, qty }]);
     setFruitCount({}); setGranolaId(null); setAddonOn({}); setQty(1); setBuilderMsg("");
-    setTimeout(() => document.getElementById("cart")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    if (goCheckout) {
+      setStage("checkout");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      setAddedToast(true);
+      setTimeout(() => setAddedToast(false), 3500);
+    }
+  }
+
+  function goCheckoutStage() {
+    if (cart.length === 0) return;
+    setStage("checkout");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const todaySlots = menu?.dates.find((d) => d.date === dateSel)?.slots ?? [];
@@ -310,7 +330,10 @@ export default function Storefront() {
       {/* top bar */}
       <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-50/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <a href="#" className="flex items-center gap-3">
+          <button
+            onClick={() => { setStage("menu"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+            className="flex items-center gap-3 text-left"
+          >
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 font-cute text-sm font-bold text-white shadow-soft">
               Y
             </span>
@@ -318,9 +341,14 @@ export default function Storefront() {
               <span className="block font-cute text-base font-bold text-cocoa-800">{s.shop_name}</span>
               <span className="mt-0.5 block text-[11px] text-cocoa-400">{s.shop_handle}</span>
             </span>
-          </a>
+          </button>
           <nav className="flex items-center gap-1 text-xs font-medium text-cocoa-600 sm:gap-1.5 sm:text-sm">
-            <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">สั่งเลย</a>
+            <button
+              onClick={() => setStage("menu")}
+              className={`hidden rounded-full px-3.5 py-1.5 sm:inline-block ${stage === "menu" ? "bg-cream-200/80 font-semibold text-cocoa-800" : "hover:bg-cream-200/70"}`}
+            >
+              เลือกเมนู
+            </button>
             <button onClick={() => setTrackOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-cream-200/70 sm:px-3.5">
               <span>เช็กออเดอร์</span>
               {myOrders.length > 0 && (
@@ -329,7 +357,10 @@ export default function Storefront() {
                 </span>
               )}
             </button>
-            <a href="#cart" className="relative inline-flex items-center gap-1 rounded-full border border-cream-300 bg-white px-3 py-1.5 text-cocoa-700 shadow-soft hover:bg-cream-50 sm:gap-1.5 sm:px-3.5">
+            <button
+              onClick={() => { if (cart.length > 0) goCheckoutStage(); else document.getElementById("build")?.scrollIntoView({ behavior: "smooth" }); }}
+              className={`relative inline-flex items-center gap-1 rounded-full border px-3 py-1.5 shadow-soft sm:gap-1.5 sm:px-3.5 ${stage === "checkout" ? "border-caramel-500 bg-caramel-50 text-caramel-700" : "border-cream-300 bg-white text-cocoa-700 hover:bg-cream-50"}`}
+            >
               <ShoppingBag className="h-3.5 w-3.5 text-caramel-500 sm:h-4 sm:w-4" />
               <span>ตะกร้า</span>
               {cartCups > 0 && (
@@ -337,7 +368,7 @@ export default function Storefront() {
                   {cartCups}
                 </span>
               )}
-            </a>
+            </button>
           </nav>
         </div>
       </header>
@@ -387,379 +418,427 @@ export default function Storefront() {
         </div>
       )}
 
-      {/* hero */}
-      <section className="border-b border-cream-300/60 bg-cream-50/60">
-        <div className="mx-auto grid max-w-5xl items-center gap-6 px-4 py-8 md:grid-cols-[1.05fr_0.95fr] md:gap-10 md:py-14">
-          <div className="order-2 md:order-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold tracking-wide text-caramel-600">
-              <span>{s.shop_tagline}</span>
-              <span aria-hidden="true">·</span>
-              {igUrl(s.shop_handle) ? (
-                <a href={igUrl(s.shop_handle)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
-                  <Instagram className="h-3.5 w-3.5" /> {s.shop_handle}
-                </a>
-              ) : (
-                <span>{s.shop_handle}</span>
-              )}
-            </div>
-            <h1 className="mt-3.5 font-cute text-3xl font-bold leading-[1.35] text-cocoa-800 sm:text-4xl md:text-5xl">
-              {s.shop_name}
-            </h1>
-            <p className="mt-4 max-w-md text-sm leading-[1.75] text-cocoa-500 sm:text-[15px]">
-              เลือกผลไม้สด {need} อย่าง กราโนล่า 1 อย่าง ทำสดใหม่ตามรอบจัดส่ง
-              พร้อมแถมน้ำผึ้งให้ทุกถ้วย
-            </p>
-            {s.announcement && (
-              <p className="mt-5 inline-block rounded-2xl border border-cream-300 bg-white px-4 py-2 text-xs leading-relaxed font-medium text-cocoa-600">
-                {s.announcement}
-              </p>
-            )}
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a href="#build" className="btn-primary w-full !py-3 !text-base sm:w-auto sm:!px-7">เลือกเมนูสั่งเลย</a>
-              <span className="w-full text-center text-xs text-cocoa-400 sm:w-auto sm:text-left">Size S 59฿ · Size M 79฿ · ส่งฟรีทุกหอ</span>
-            </div>
-          </div>
-          <div className="order-1 md:order-2">
-            <div className="overflow-hidden rounded-3xl border-4 border-white shadow-card md:rounded-[2rem]">
-              <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={1200} height={896} priority className="h-auto w-full object-cover" />
-            </div>
-          </div>
-        </div>
-      </section>
-
       {closed && (
         <div className="mx-auto mt-6 max-w-5xl px-4">
           <div className="rounded-2xl border border-berry-100 bg-berry-50 p-4 text-center text-sm font-medium text-berry-700">{s.closed_message}</div>
         </div>
       )}
 
-      {/* builder */}
-      <section id="build" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-10">
-        <div className="mb-5 flex items-baseline justify-between">
-          <h2 className="font-cute text-2xl font-bold text-cocoa-800 md:text-3xl">จัดถ้วยของคุณ</h2>
-          <span className="text-xs text-cocoa-400">เลือกครบแล้วกดใส่ตะกร้า</span>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          <div className="space-y-5">
-            {/* step 1 */}
-            <div className="card p-5">
-              <div className="mb-4 flex items-center gap-2.5">
-                <span className="text-xs font-bold tracking-wider text-caramel-600">01</span>
-                <h3 className="font-cute text-lg font-semibold">เลือกขนาดถ้วย</h3>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {sizes.map((z) => {
-                  const on = sizeId === z.id;
-                  return (
-                    <button key={z.id} disabled={!z.available} onClick={() => setSizeId(z.id)}
-                      className={`relative flex items-center gap-4 rounded-2xl border-2 p-3 text-left transition active:scale-[0.99] ${on ? "border-caramel-500 bg-caramel-50/70" : "border-cream-300 bg-cream-50/50 hover:border-caramel-400/60"} ${!z.available ? "opacity-50" : ""}`}>
-                      {z.image && (
-                        <Image src={assetPath(z.image)} alt={z.name} width={80} height={80} className="h-20 w-20 shrink-0 rounded-xl object-cover" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="font-cute text-lg font-bold text-cocoa-800">{z.name}</div>
-                        <div className="text-xs text-cocoa-400">กรีก {z.grams} กรัม</div>
-                        <div className="mt-1 font-cute text-xl font-bold text-caramel-600">{z.price}฿</div>
-                      </div>
-                      {on && (
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-caramel-500 text-white">
-                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                        </span>
-                      )}
-                      {!z.available && <span className="absolute right-3 top-2.5 rounded-full bg-berry-600 px-2 py-0.5 text-[10px] font-bold text-white">หมด</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* step 2 */}
-            <div className="card p-5">
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-xs font-bold tracking-wider text-caramel-600">02</span>
-                  <h3 className="font-cute text-lg font-semibold">เลือกผลไม้ ({need} อย่าง)</h3>
+      {/* ===================== STAGE 1: HERO + BUILDER ===================== */}
+      {stage === "menu" && (
+        <>
+          <section className="border-b border-cream-300/60 bg-cream-50/60">
+            <div className="mx-auto grid max-w-5xl items-center gap-6 px-4 py-8 md:grid-cols-[1.05fr_0.95fr] md:gap-10 md:py-12">
+              <div className="order-2 md:order-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold tracking-wide text-caramel-600">
+                  <span>{s.shop_tagline}</span>
+                  <span aria-hidden="true">·</span>
+                  {igUrl(s.shop_handle) ? (
+                    <a href={igUrl(s.shop_handle)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
+                      <Instagram className="h-3.5 w-3.5" /> {s.shop_handle}
+                    </a>
+                  ) : (
+                    <span>{s.shop_handle}</span>
+                  )}
                 </div>
-                <span className={`rounded-full px-3 py-0.5 text-xs font-bold ${picked === need ? "bg-sage-100 text-sage-700" : "bg-cream-200 text-cocoa-500"}`}>
-                  {picked} / {need}
-                </span>
-              </div>
-              <label className="mb-4 mt-2 flex cursor-pointer items-center gap-2 text-xs text-cocoa-500">
-                <input type="checkbox" checked={dup} onChange={(e) => toggleDup(e.target.checked)} className="h-4 w-4 accent-caramel-500" />
-                เลือกผลไม้ชนิดเดียวกันซ้ำได้ (เช่น สตรอว์เบอร์รี่ ×2)
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {fruits.map((f) => {
-                  const n = fruitCount[f.id] ?? 0;
-                  const full = picked >= need && n === 0;
-                  const dot = FRUIT_DOT[f.name] ?? "#C45D32";
-                  return (
-                    <div key={f.id} className="relative">
-                      <button disabled={!f.available || (full && !dup) || (dup && picked >= need)} onClick={() => tapFruit(f.id)}
-                        className={`chip min-h-[42px] ${n > 0 ? "chip-on" : ""} ${!f.available ? "line-through opacity-40" : ""} ${full ? "opacity-40" : ""}`}>
-                        <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: dot }} />
-                        <span>{f.name}</span>
-                        {!f.available && <span className="text-[10px] font-bold text-berry-600 no-underline">หมด</span>}
-                        {n > 0 && dup && <span className="ml-0.5 rounded-full bg-caramel-500 px-1.5 text-xs text-white">×{n}</span>}
-                      </button>
-                      {n > 0 && dup && (
-                        <button onClick={() => minusFruit(f.id)} aria-label={`ลด ${f.name}`}
-                          className="absolute -right-1.5 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-caramel-500 bg-white text-xs font-bold text-caramel-600">
-                          −
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* step 3 */}
-            <div className="card p-5">
-              <div className="mb-4 flex items-center gap-2.5">
-                <span className="text-xs font-bold tracking-wider text-caramel-600">03</span>
-                <h3 className="font-cute text-lg font-semibold">เลือกกราโนล่า (1 อย่าง)</h3>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {granolas.map((g) => {
-                  const on = granolaId === g.id;
-                  return (
-                    <button key={g.id} disabled={!g.available} onClick={() => setGranolaId(g.id)}
-                      className={`relative flex items-center gap-3.5 rounded-2xl border-2 p-3 text-left transition active:scale-[0.99] ${on ? "border-caramel-500 bg-caramel-50/70" : "border-cream-300 bg-cream-50/50 hover:border-caramel-400/60"} ${!g.available ? "opacity-50" : ""}`}>
-                      {g.image && <Image src={assetPath(g.image)} alt={g.name} width={52} height={52} className="h-13 w-13 shrink-0 rounded-full object-cover ring-2 ring-white" />}
-                      <span className="flex-1 font-cute font-semibold leading-tight text-cocoa-800">
-                        {g.name}{!g.available && <span className="ml-1 text-[10px] text-berry-600">(หมด)</span>}
-                      </span>
-                      {on && (
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-caramel-500 text-white">
-                          <Check className="h-3 w-3" strokeWidth={2.5} />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* step 4 */}
-            {addons.length > 0 && (
-              <div className="card p-5">
-                <div className="mb-4 flex items-center gap-2.5">
-                  <span className="text-xs font-bold tracking-wider text-honey-600">เพิ่มเติม</span>
-                  <h3 className="font-cute text-lg font-semibold">Add-on (ไม่บังคับ)</h3>
-                </div>
-                <div className="space-y-3">
-                  {addons.map((a) => {
-                    const on = !!addonOn[a.id];
-                    const options = a.pick_from ? items.filter((i) => i.kind === a.pick_from) : [];
-                    return (
-                      <div key={a.id} className={`rounded-2xl border-2 p-3.5 transition ${on ? "border-honey-400 bg-honey-50/60" : "border-cream-300 bg-cream-50/50"} ${!a.available ? "opacity-50" : ""}`}>
-                        <label className="flex cursor-pointer items-center justify-between gap-3">
-                          <span className="flex items-center gap-2.5 font-medium text-cocoa-800">
-                            <input type="checkbox" disabled={!a.available} checked={on} className="h-4 w-4 accent-caramel-500"
-                              onChange={(e) => setAddonOn((cur) => { const c = { ...cur }; if (e.target.checked) c[a.id] = {}; else delete c[a.id]; return c; })} />
-                            {a.name}{!a.available && <span className="text-[10px] font-bold text-berry-600">(หมด)</span>}
-                          </span>
-                          <span className="font-cute font-bold text-caramel-600">+{a.price}฿</span>
-                        </label>
-                        {on && options.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {options.map((o) => (
-                              <button key={o.id} disabled={!o.available} onClick={() => setAddonOn((c) => ({ ...c, [a.id]: { pick: o.id } }))}
-                                className={`chip ${addonOn[a.id]?.pick === o.id ? "chip-on" : ""} ${!o.available ? "opacity-40" : ""}`}>{o.name}</button>
-                            ))}
-                          </div>
-                        )}
-                        {a.note && <p className="mt-1.5 text-xs text-cocoa-400">{a.note}</p>}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* summary column */}
-          <aside className="lg:sticky lg:top-20 lg:self-start">
-            <div className="card overflow-hidden">
-              <div className="border-b border-cream-300/70 bg-cream-50 px-5 py-3.5 font-cute text-base font-bold text-cocoa-800">
-                สรุปถ้วยนี้
-              </div>
-              <div className="space-y-3 p-5 text-sm">
-                <Row k="ไซส์" v={sizeId ? `${byId.get(sizeId)?.name}` : "—"} />
-                <Row k="ผลไม้" v={picked ? Object.entries(fruitCount).map(([id, n]) => `${byId.get(Number(id))?.name}${n > 1 ? ` ×${n}` : ""}`).join(", ") : "—"} />
-                <Row k="กราโนล่า" v={granolaId ? byId.get(granolaId)?.name ?? "—" : "—"} />
-                {Object.keys(addonOn).length > 0 && (
-                  <Row k="Add-on" v={Object.entries(addonOn).map(([id, v]) => `${byId.get(Number(id))?.name}${v.pick ? ` (${byId.get(v.pick)?.name})` : ""}`).join(", ")} />
+                <h1 className="mt-3.5 font-cute text-3xl font-bold leading-[1.35] text-cocoa-800 sm:text-4xl md:text-5xl">
+                  {s.shop_name}
+                </h1>
+                <p className="mt-4 max-w-md text-sm leading-[1.75] text-cocoa-500 sm:text-[15px]">
+                  เลือกผลไม้สด {need} อย่าง กราโนล่า 1 อย่าง ทำสดใหม่ตามรอบจัดส่ง
+                  พร้อมแถมน้ำผึ้งให้ทุกถ้วย
+                </p>
+                {s.announcement && (
+                  <p className="mt-5 inline-block rounded-2xl border border-cream-300 bg-white px-4 py-2 text-xs font-medium leading-relaxed text-cocoa-600">
+                    {s.announcement}
+                  </p>
                 )}
-                <Row k="ของแถม" v="น้ำผึ้ง 1 กระปุก (ฟรี)" />
-                <div className="flex items-center justify-between border-t border-dashed border-cream-300 pt-3">
-                  <span className="text-cocoa-500">จำนวน</span>
-                  <div className="flex items-center gap-2">
-                    <button className="flex h-8 w-8 items-center justify-center rounded-full border border-cream-300 bg-white text-cocoa-700 hover:bg-cream-50" onClick={() => setQty((q) => Math.max(1, q - 1))}>
-                      <Minus className="h-3.5 w-3.5" />
-                    </button>
-                    <span className="w-6 text-center font-bold">{qty}</span>
-                    <button className="flex h-8 w-8 items-center justify-center rounded-full border border-cream-300 bg-white text-cocoa-700 hover:bg-cream-50" onClick={() => setQty((q) => Math.min(20, q + 1))}>
-                      <Plus className="h-3.5 w-3.5" />
-                    </button>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <a href="#build" className="btn-primary w-full !py-3 !text-base sm:w-auto sm:!px-7">เลือกเมนูสั่งเลย</a>
+                  <span className="w-full text-center text-xs text-cocoa-400 sm:w-auto sm:text-left">Size S 59฿ · Size M 79฿ · ส่งฟรีทุกหอ</span>
+                </div>
+              </div>
+              <div className="order-1 md:order-2">
+                <div className="overflow-hidden rounded-3xl border-4 border-white shadow-card md:rounded-[2rem]">
+                  <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={1200} height={896} priority className="h-auto w-full object-cover" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="build" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-8">
+            <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-cute text-2xl font-bold leading-[1.35] text-cocoa-800 md:text-3xl">จัดถ้วยของคุณ</h2>
+              <span className="text-xs text-cocoa-400">ขั้นตอนที่ 1 จาก 2 · เลือกเมนูแล้วกดไปหน้าจัดส่ง</span>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+              <div className="space-y-5">
+                {/* 01 Size */}
+                <div className="card p-5">
+                  <div className="mb-4 flex items-center gap-2.5">
+                    <span className="text-xs font-bold tracking-wider text-caramel-600">01</span>
+                    <h3 className="font-cute text-lg font-semibold">เลือกขนาดถ้วย</h3>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {sizes.map((z) => {
+                      const on = sizeId === z.id;
+                      return (
+                        <button key={z.id} disabled={!z.available} onClick={() => setSizeId(z.id)}
+                          className={`relative flex items-center gap-4 rounded-2xl border-2 p-3 text-left transition active:scale-[0.99] ${on ? "border-caramel-500 bg-caramel-50/70" : "border-cream-300 bg-cream-50/50 hover:border-caramel-400/60"} ${!z.available ? "opacity-50" : ""}`}>
+                          {z.image && (
+                            <Image src={assetPath(z.image)} alt={z.name} width={80} height={80} className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-cute text-lg font-bold text-cocoa-800">{z.name}</div>
+                            <div className="text-xs text-cocoa-400">กรีก {z.grams} กรัม</div>
+                            <div className="mt-1 font-cute text-xl font-bold text-caramel-600">{z.price}฿</div>
+                          </div>
+                          {on && (
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-caramel-500 text-white">
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            </span>
+                          )}
+                          {!z.available && <span className="absolute right-3 top-2.5 rounded-full bg-berry-600 px-2 py-0.5 text-[10px] font-bold text-white">หมด</span>}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <div className="flex items-end justify-between">
-                  <span className="text-cocoa-500">รวมถ้วยนี้</span>
-                  <span className="font-cute text-3xl font-bold text-caramel-600">{money(builderUnit * qty)}</span>
+
+                {/* 02 Fruits */}
+                <div className="card p-5">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-xs font-bold tracking-wider text-caramel-600">02</span>
+                      <h3 className="font-cute text-lg font-semibold">เลือกผลไม้ ({need} อย่าง)</h3>
+                    </div>
+                    <span className={`rounded-full px-3 py-0.5 text-xs font-bold ${picked === need ? "bg-sage-100 text-sage-700" : "bg-cream-200 text-cocoa-500"}`}>
+                      {picked} / {need}
+                    </span>
+                  </div>
+                  <label className="mb-4 mt-2 flex cursor-pointer items-center gap-2 text-xs text-cocoa-500">
+                    <input type="checkbox" checked={dup} onChange={(e) => toggleDup(e.target.checked)} className="h-4 w-4 accent-caramel-500" />
+                    เลือกผลไม้ชนิดเดียวกันซ้ำได้ (เช่น สตรอว์เบอร์รี่ ×2)
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {fruits.map((f) => {
+                      const n = fruitCount[f.id] ?? 0;
+                      const full = picked >= need && n === 0;
+                      const dot = FRUIT_DOT[f.name] ?? "#C45D32";
+                      return (
+                        <div key={f.id} className="relative">
+                          <button disabled={!f.available || (full && !dup) || (dup && picked >= need)} onClick={() => tapFruit(f.id)}
+                            className={`chip min-h-[42px] ${n > 0 ? "chip-on" : ""} ${!f.available ? "line-through opacity-40" : ""} ${full ? "opacity-40" : ""}`}>
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} />
+                            <span>{f.name}</span>
+                            {!f.available && <span className="text-[10px] font-bold text-berry-600 no-underline">หมด</span>}
+                            {n > 0 && dup && <span className="ml-0.5 rounded-full bg-caramel-500 px-1.5 text-xs text-white">×{n}</span>}
+                          </button>
+                          {n > 0 && dup && (
+                            <button onClick={() => minusFruit(f.id)} aria-label={`ลด ${f.name}`}
+                              className="absolute -right-1.5 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-caramel-500 bg-white text-xs font-bold text-caramel-600">
+                              −
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-                {builderMsg && <p className="rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{builderMsg}</p>}
-                <button onClick={addToCart} disabled={closed} className="btn-primary w-full !py-3">ใส่ตะกร้า</button>
+
+                {/* 03 Granola */}
+                <div className="card p-5">
+                  <div className="mb-4 flex items-center gap-2.5">
+                    <span className="text-xs font-bold tracking-wider text-caramel-600">03</span>
+                    <h3 className="font-cute text-lg font-semibold">เลือกกราโนล่า (1 อย่าง)</h3>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {granolas.map((g) => {
+                      const on = granolaId === g.id;
+                      return (
+                        <button key={g.id} disabled={!g.available} onClick={() => setGranolaId(g.id)}
+                          className={`relative flex items-center gap-3.5 rounded-2xl border-2 p-3 text-left transition active:scale-[0.99] ${on ? "border-caramel-500 bg-caramel-50/70" : "border-cream-300 bg-cream-50/50 hover:border-caramel-400/60"} ${!g.available ? "opacity-50" : ""}`}>
+                          {g.image && <Image src={assetPath(g.image)} alt={g.name} width={52} height={52} className="h-13 w-13 shrink-0 rounded-full object-cover ring-2 ring-white" />}
+                          <span className="flex-1 font-cute font-semibold leading-tight text-cocoa-800">
+                            {g.name}{!g.available && <span className="ml-1 text-[10px] text-berry-600">(หมด)</span>}
+                          </span>
+                          {on && (
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-caramel-500 text-white">
+                              <Check className="h-3 w-3" strokeWidth={2.5} />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Add-on */}
+                {addons.length > 0 && (
+                  <div className="card p-5">
+                    <div className="mb-4 flex items-center gap-2.5">
+                      <span className="text-xs font-bold tracking-wider text-honey-600">เพิ่มเติม</span>
+                      <h3 className="font-cute text-lg font-semibold">Add-on (ไม่บังคับ)</h3>
+                    </div>
+                    <div className="space-y-3">
+                      {addons.map((a) => {
+                        const on = !!addonOn[a.id];
+                        const options = a.pick_from ? items.filter((i) => i.kind === a.pick_from) : [];
+                        return (
+                          <div key={a.id} className={`rounded-2xl border-2 p-3.5 transition ${on ? "border-honey-400 bg-honey-50/60" : "border-cream-300 bg-cream-50/50"} ${!a.available ? "opacity-50" : ""}`}>
+                            <label className="flex cursor-pointer items-center justify-between gap-3">
+                              <span className="flex items-center gap-2.5 font-medium text-cocoa-800">
+                                <input type="checkbox" disabled={!a.available} checked={on} className="h-4 w-4 accent-caramel-500"
+                                  onChange={(e) => setAddonOn((cur) => { const c = { ...cur }; if (e.target.checked) c[a.id] = {}; else delete c[a.id]; return c; })} />
+                                {a.name}{!a.available && <span className="text-[10px] font-bold text-berry-600">(หมด)</span>}
+                              </span>
+                              <span className="font-cute font-bold text-caramel-600">+{a.price}฿</span>
+                            </label>
+                            {on && options.length > 0 && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {options.map((o) => (
+                                  <button key={o.id} disabled={!o.available} onClick={() => setAddonOn((c) => ({ ...c, [a.id]: { pick: o.id } }))}
+                                    className={`chip ${addonOn[a.id]?.pick === o.id ? "chip-on" : ""} ${!o.available ? "opacity-40" : ""}`}>{o.name}</button>
+                                ))}
+                              </div>
+                            )}
+                            {a.note && <p className="mt-1.5 text-xs text-cocoa-400">{a.note}</p>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          </aside>
-        </div>
-      </section>
 
-      {/* cart + checkout */}
-      <section id="cart" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-14">
-        <h2 className="mb-5 font-cute text-2xl font-bold text-cocoa-800 md:text-3xl">ตะกร้า & ที่อยู่จัดส่ง</h2>
+              {/* Sticky Right Sidebar: Current Cup + Cart */}
+              <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+                <div className="card overflow-hidden">
+                  <div className="border-b border-cream-300/70 bg-cream-50 px-5 py-3.5 font-cute text-base font-bold text-cocoa-800">
+                    สรุปถ้วยนี้
+                  </div>
+                  <div className="space-y-3 p-5 text-sm">
+                    <Row k="ไซส์" v={sizeId ? `${byId.get(sizeId)?.name}` : "—"} />
+                    <Row k="ผลไม้" v={picked ? Object.entries(fruitCount).map(([id, n]) => `${byId.get(Number(id))?.name}${n > 1 ? ` ×${n}` : ""}`).join(", ") : "—"} />
+                    <Row k="กราโนล่า" v={granolaId ? byId.get(granolaId)?.name ?? "—" : "—"} />
+                    {Object.keys(addonOn).length > 0 && (
+                      <Row k="Add-on" v={Object.entries(addonOn).map(([id, v]) => `${byId.get(Number(id))?.name}${v.pick ? ` (${byId.get(v.pick)?.name})` : ""}`).join(", ")} />
+                    )}
+                    <Row k="ของแถม" v="น้ำผึ้ง 1 กระปุก (ฟรี)" />
+                    <div className="flex items-center justify-between border-t border-dashed border-cream-300 pt-3">
+                      <span className="text-cocoa-500">จำนวน</span>
+                      <div className="flex items-center gap-2">
+                        <button className="flex h-8 w-8 items-center justify-center rounded-full border border-cream-300 bg-white text-cocoa-700 hover:bg-cream-50" onClick={() => setQty((q) => Math.max(1, q - 1))}>
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-6 text-center font-bold">{qty}</span>
+                        <button className="flex h-8 w-8 items-center justify-center rounded-full border border-cream-300 bg-white text-cocoa-700 hover:bg-cream-50" onClick={() => setQty((q) => Math.min(20, q + 1))}>
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-end justify-between">
+                      <span className="text-cocoa-500">รวมถ้วยนี้</span>
+                      <span className="font-cute text-3xl font-bold text-caramel-600">{money(builderUnit * qty)}</span>
+                    </div>
+                    {builderMsg && <p className="rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{builderMsg}</p>}
+                    {addedToast && <p className="rounded-xl bg-sage-50 px-3 py-2 text-xs font-medium text-sage-700">เพิ่มถ้วยลงตะกร้าแล้ว · เลือกเพิ่มหรือไปขั้นตอนจัดส่งได้เลย</p>}
+                    <div className="space-y-2 pt-1">
+                      <button onClick={() => addToCart(true)} disabled={closed} className="btn-primary w-full !py-3">
+                        สั่งถ้วยนี้ & กรอกที่อยู่ <ArrowRight className="h-4 w-4" />
+                      </button>
+                      <button onClick={() => addToCart(false)} disabled={closed} className="btn-soft w-full !py-2.5">
+                        + ใส่ตะกร้าไว้ก่อน (สั่งหลายถ้วย)
+                      </button>
+                    </div>
+                  </div>
+                </div>
 
-        {cart.length === 0 ? (
-          <div className="card p-10 text-center text-sm text-cocoa-400">
-            <ShoppingBag className="mx-auto mb-2.5 h-8 w-8 text-cocoa-400/50" />
-            ตะกร้ายังว่างอยู่ — เลือกเมนูด้านบนได้เลยค่ะ
-          </div>
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-            <div className="space-y-5">
-              <div className="card divide-y divide-dashed divide-cream-300 p-2">
-                {cart.map((c, i) => (
-                  <div key={i} className="flex items-start justify-between gap-3 p-3.5">
-                    <div className="text-sm">
-                      <div className="font-cute font-semibold text-cocoa-800">{byId.get(c.sizeId)?.name} × {c.qty}</div>
-                      <div className="text-cocoa-500">{summarizeFruits(c.fruits, byId)}</div>
-                      <div className="text-cocoa-500">กราโนล่า: {byId.get(c.granolaId)?.name}</div>
-                      {c.addons.map((a) => (
-                        <div key={a.id} className="text-honey-600">+ {byId.get(a.id)?.name}{a.pick ? ` (${byId.get(a.pick)?.name})` : ""}</div>
+                {cart.length > 0 && (
+                  <div className="card p-5">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="font-cute text-base font-bold text-cocoa-800">ตะกร้า ({cartCups} ถ้วย)</h3>
+                      <span className="font-cute text-lg font-bold text-caramel-600">{money(cartTotal)}</span>
+                    </div>
+                    <div className="mb-4 max-h-48 space-y-2 overflow-y-auto pr-1 text-xs">
+                      {cart.map((c, i) => (
+                        <div key={i} className="flex items-start justify-between gap-2 rounded-xl border border-cream-200 bg-cream-50 p-2.5">
+                          <div>
+                            <div className="font-semibold text-cocoa-800">{byId.get(c.sizeId)?.name} × {c.qty}</div>
+                            <div className="text-cocoa-500">{summarizeFruits(c.fruits, byId)}</div>
+                          </div>
+                          <button onClick={() => setCart((x) => x.filter((_, j) => j !== i))} className="text-cocoa-400 hover:text-berry-600" aria-label="ลบ">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       ))}
                     </div>
-                    <div className="shrink-0 text-right">
-                      <div className="font-cute text-lg font-bold">{money(unitPrice(c) * c.qty)}</div>
-                      <button onClick={() => setCart((x) => x.filter((_, j) => j !== i))} className="text-xs text-berry-600 hover:underline">ลบ</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* slot */}
-              <div className="card p-5">
-                <h3 className="mb-1 flex items-center gap-2 font-cute text-lg font-semibold">
-                  <Clock className="h-4 w-4 text-caramel-500" /> เลือกรอบจัดส่ง
-                </h3>
-                <p className="mb-4 text-xs text-cocoa-400">ร้านจัดส่งเป็นรอบๆ ตามเวลาด้านล่างนะคะ</p>
-                <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-                  {menu.dates.map((d) => (
-                    <button key={d.date} onClick={() => { setDateSel(d.date); setSlotId(null); }}
-                      className={`shrink-0 rounded-2xl border-2 px-3.5 py-2 text-sm font-medium ${dateSel === d.date ? "border-caramel-500 bg-caramel-50 text-caramel-700" : "border-cream-300 bg-white text-cocoa-500"}`}>
-                      {thaiDate(d.date, menu.today)}
+                    <button onClick={goCheckoutStage} className="btn-primary w-full !py-3">
+                      ดำเนินการจัดส่ง ({cartCups} ถ้วย) <ArrowRight className="h-4 w-4" />
                     </button>
-                  ))}
-                </div>
-                {todaySlots.length === 0 ? (
-                  <p className="rounded-2xl bg-cream-100 p-4 text-center text-sm text-cocoa-400">วันนี้ยังไม่มีรอบส่ง ลองเลือกวันอื่นดูนะคะ</p>
-                ) : (
-                  <div className="flex flex-wrap gap-2.5">
-                    {todaySlots.map((sl) => (
-                      <button key={sl.id} disabled={!sl.open} onClick={() => setSlotId(sl.id)}
-                        className={`rounded-2xl border-2 px-4 py-2 font-cute text-base font-semibold transition ${slotId === sl.id ? "border-caramel-500 bg-caramel-500 text-white shadow-soft" : sl.open ? "border-cream-300 bg-white hover:border-caramel-400" : "border-cream-200 bg-cream-100 text-cocoa-400/60 line-through"}`}>
-                        {sl.time} น.
-                      </button>
-                    ))}
                   </div>
                 )}
-              </div>
+              </aside>
+            </div>
+          </section>
+        </>
+      )}
 
-              {/* customer */}
-              <div className="card p-5">
-                <h3 className="mb-4 flex items-center gap-2 font-cute text-lg font-semibold">
-                  <User className="h-4 w-4 text-caramel-500" /> ข้อมูลผู้รับ
-                </h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label className="label">ชื่อเล่น *</label><input className="field" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="เช่น มิ้นท์" maxLength={40} /></div>
-                  <div><label className="label">เบอร์โทร (ให้ไรเดอร์โทรแจ้งตอนถึง) *</label><input className="field" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08x-xxx-xxxx" maxLength={14} /></div>
-                  <div className="sm:col-span-2">
-                    <label className="label">ช่องทางติดต่อ (ไม่บังคับ)</label>
-                    <div className="flex gap-2">
-                      <select className="field !w-28" value={contactType} onChange={(e) => setContactType(e.target.value as "IG" | "Line")}><option>IG</option><option>Line</option></select>
-                      <input className="field" value={contact} onChange={(e) => setContact(e.target.value)} placeholder={contactType === "IG" ? "@username" : "Line ID"} maxLength={60} />
+      {/* ===================== STAGE 2: CHECKOUT ===================== */}
+      {stage === "checkout" && (
+        <section className="mx-auto max-w-5xl px-4 pt-6">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <button onClick={() => setStage("menu")} className="btn-soft btn-sm">
+              <ArrowLeft className="h-4 w-4" /> กลับไปเลือกเมนู / สั่งถ้วยเพิ่ม
+            </button>
+            <span className="text-xs font-medium text-cocoa-400">ขั้นตอนที่ 2 จาก 2 · เลือกรอบจัดส่ง & จ่ายเงิน</span>
+          </div>
+
+          {cart.length === 0 ? (
+            <div className="card p-10 text-center text-sm text-cocoa-400">
+              <ShoppingBag className="mx-auto mb-2.5 h-8 w-8 text-cocoa-400/50" />
+              <p>ตะกร้ายังว่างอยู่</p>
+              <button onClick={() => setStage("menu")} className="btn-primary mt-4">กลับไปเลือกเมนู</button>
+            </div>
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+              <div className="space-y-5">
+                {/* 1. Slot & Recipient grouped neatly */}
+                <div className="card space-y-6 p-5 sm:p-6">
+                  <div>
+                    <h3 className="mb-1 flex items-center gap-2 font-cute text-lg font-semibold">
+                      <Clock className="h-4 w-4 text-caramel-500" /> เลือกรอบจัดส่ง
+                    </h3>
+                    <p className="mb-3 text-xs text-cocoa-400">ร้านจัดส่งเป็นรอบๆ ตามเวลาด้านล่างนะคะ</p>
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      {menu.dates.slice(0, 6).map((d) => (
+                        <button key={d.date} onClick={() => { setDateSel(d.date); setSlotId(null); }}
+                          className={`rounded-2xl border-2 px-3 py-1.5 text-xs font-semibold sm:text-sm ${dateSel === d.date ? "border-caramel-500 bg-caramel-50 text-caramel-700" : "border-cream-300 bg-white text-cocoa-500"}`}>
+                          {thaiDate(d.date, menu.today)}
+                        </button>
+                      ))}
+                    </div>
+                    {todaySlots.length === 0 ? (
+                      <p className="rounded-2xl bg-cream-100 p-4 text-center text-sm text-cocoa-400">วันนี้ยังไม่มีรอบส่ง ลองเลือกวันอื่นดูนะคะ</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2.5">
+                        {todaySlots.map((sl) => (
+                          <button key={sl.id} disabled={!sl.open} onClick={() => setSlotId(sl.id)}
+                            className={`rounded-2xl border-2 px-4 py-2 font-cute text-base font-semibold transition ${slotId === sl.id ? "border-caramel-500 bg-caramel-500 text-white shadow-soft" : sl.open ? "border-cream-300 bg-white hover:border-caramel-400" : "border-cream-200 bg-cream-100 text-cocoa-400/60 line-through"}`}>
+                            {sl.time} น.
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border-t border-cream-200 pt-5">
+                    <h3 className="mb-4 flex items-center gap-2 font-cute text-lg font-semibold">
+                      <User className="h-4 w-4 text-caramel-500" /> ข้อมูลผู้รับ
+                    </h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div><label className="label">ชื่อเล่น *</label><input className="field" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="เช่น มิ้นท์" maxLength={40} /></div>
+                      <div><label className="label">เบอร์โทร (ให้ไรเดอร์โทรแจ้งตอนถึง) *</label><input className="field" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08x-xxx-xxxx" maxLength={14} /></div>
+                      <div className="sm:col-span-2">
+                        <label className="label">ช่องทางติดต่อ (ไม่บังคับ)</label>
+                        <div className="flex gap-2">
+                          <select className="field !w-28" value={contactType} onChange={(e) => setContactType(e.target.value as "IG" | "Line")}><option>IG</option><option>Line</option></select>
+                          <input className="field" value={contact} onChange={(e) => setContact(e.target.value)} placeholder={contactType === "IG" ? "@username" : "Line ID"} maxLength={60} />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* address + map */}
-              <div className="card p-5">
-                <h3 className="mb-4 flex items-center gap-2 font-cute text-lg font-semibold">
-                  <MapPin className="h-4 w-4 text-caramel-500" /> ที่อยู่จัดส่ง
-                </h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="label">เลือกหอพัก</label>
-                    <select className="field" value={dormPick} onChange={(e) => onPickDorm(e.target.value)}>
-                      <option value="">— เลือกจากรายการ หรือพิมพ์เองด้านล่าง —</option>
-                      {s.dorms.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
-                    </select>
+                {/* 2. Delivery address + map */}
+                <div className="card p-5 sm:p-6">
+                  <h3 className="mb-4 flex items-center gap-2 font-cute text-lg font-semibold">
+                    <MapPin className="h-4 w-4 text-caramel-500" /> ที่อยู่จัดส่ง
+                  </h3>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="label">เลือกหอพัก</label>
+                      <select className="field" value={dormPick} onChange={(e) => onPickDorm(e.target.value)}>
+                        <option value="">— เลือกจากรายการ หรือพิมพ์เอง —</option>
+                        {s.dorms.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
+                      </select>
+                    </div>
+                    <div><label className="label">ชื่อหอ/สถานที่ *</label><input className="field" value={dormName} onChange={(e) => { setDormName(e.target.value); setDormPick(""); }} placeholder="เช่น หอพักสุขสบาย" maxLength={80} /></div>
+                    <div className="sm:col-span-2"><label className="label">จุดนัดรับ / เลขห้อง *</label><input className="field" value={spot} onChange={(e) => setSpot(e.target.value)} placeholder="เช่น ล็อบบี้ ชั้น 1 / ห้อง 305" maxLength={80} /></div>
                   </div>
-                  <div><label className="label">ชื่อหอ/สถานที่ *</label><input className="field" value={dormName} onChange={(e) => { setDormName(e.target.value); setDormPick(""); }} placeholder="เช่น หอพักสุขสบาย" maxLength={80} /></div>
-                  <div className="sm:col-span-2"><label className="label">จุดนัดรับ / เลขห้อง *</label><input className="field" value={spot} onChange={(e) => setSpot(e.target.value)} placeholder="เช่น ล็อบบี้ ชั้น 1 / ห้อง 305" maxLength={80} /></div>
+                  <div className="mb-2 mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <label className="label !mb-0">ปักหมุดบนแผนที่ * <span className="font-normal text-cocoa-400">(ค้นหา / แตะ / ลากหมุดได้)</span></label>
+                    <button type="button" onClick={useMyLocation} className="btn-soft btn-sm">
+                      <LocateFixed className="h-3.5 w-3.5" /> ใช้ตำแหน่งฉัน
+                    </button>
+                  </div>
+                  <MapPicker
+                    center={pin ?? shop ?? { lat: 13.7563, lng: 100.5018 }}
+                    value={pin} onChange={setPin} flyTo={fly}
+                    circle={shop ? { ...shop, radiusKm: s.radius_km } : null}
+                    shopPin={shop}
+                    markers={s.dorms}
+                    googleMapsKey={s.google_maps_key}
+                  />
+                  {geoMsg && <p className="mt-2 text-xs text-berry-700">{geoMsg}</p>}
+                  <p className={`mt-2 text-xs ${outOfArea ? "font-semibold text-berry-700" : "text-cocoa-400"}`}>
+                    {pin
+                      ? outOfArea
+                        ? `ตำแหน่งนี้ห่างร้าน ${distKm!.toFixed(1)} กม. อยู่นอกพื้นที่จัดส่ง (ส่งได้ ${s.radius_km} กม.)`
+                        : `ปักหมุดแล้ว${distKm !== null ? ` · ห่างร้านประมาณ ${distKm.toFixed(1)} กม.` : ""}`
+                      : "ยังไม่ได้ปักหมุด — ค้นหาชื่อหอหรือแตะบนแผนที่ได้เลยค่ะ"}
+                  </p>
+                  <div className="mt-4"><label className="label">หมายเหตุถึงร้าน (ไม่บังคับ)</label><textarea className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น แพ้ถั่ว / แยกกราโนล่า" maxLength={300} /></div>
                 </div>
-                <div className="mb-2 mt-4 flex flex-wrap items-center justify-between gap-2">
-                  <label className="label !mb-0">ปักหมุดบนแผนที่ * <span className="font-normal text-cocoa-400">(แตะแผนที่ หรือลากหมุดได้)</span></label>
-                  <button type="button" onClick={useMyLocation} className="btn-soft btn-sm">
-                    <LocateFixed className="h-3.5 w-3.5" /> ใช้ตำแหน่งฉัน
-                  </button>
-                </div>
-                <MapPicker
-                  center={pin ?? shop ?? { lat: 13.7563, lng: 100.5018 }}
-                  value={pin} onChange={setPin} flyTo={fly}
-                  circle={shop ? { ...shop, radiusKm: s.radius_km } : null}
-                  shopPin={shop}
-                  markers={s.dorms}
-                  googleMapsKey={s.google_maps_key}
-                />
-                {geoMsg && <p className="mt-2 text-xs text-berry-700">{geoMsg}</p>}
-                <p className={`mt-2 text-xs ${outOfArea ? "font-semibold text-berry-700" : "text-cocoa-400"}`}>
-                  {pin
-                    ? outOfArea
-                      ? `ตำแหน่งนี้ห่างร้าน ${distKm!.toFixed(1)} กม. อยู่นอกพื้นที่จัดส่ง (ส่งได้ ${s.radius_km} กม.)`
-                      : `ปักหมุดแล้ว${distKm !== null ? ` · ห่างร้านประมาณ ${distKm.toFixed(1)} กม.` : ""}`
-                    : "ยังไม่ได้ปักหมุด — แตะบนแผนที่ที่จุดรับของได้เลยค่ะ"}
-                </p>
-                <div className="mt-4"><label className="label">หมายเหตุถึงร้าน (ไม่บังคับ)</label><textarea className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น แพ้ถั่ว / แยกกราโนล่า" maxLength={300} /></div>
               </div>
-            </div>
 
-            {/* total */}
-            <aside className="lg:sticky lg:top-20 lg:self-start">
-              <div className="card p-5">
-                <h3 className="mb-3 font-cute text-lg font-semibold">สรุปยอด</h3>
-                <div className="space-y-1.5 text-sm">
-                  <Row k={`${cartCups} ถ้วย`} v={money(cartTotal)} />
-                  <Row k="ค่าส่ง" v="ฟรี" />
-                  <Row k="รอบส่ง" v={slotId ? `${thaiDate(dateSel, menu.today)} ${todaySlots.find((x) => x.id === slotId)?.time ?? ""} น.` : "ยังไม่เลือก"} />
+              {/* Sticky Right Checkout Summary */}
+              <aside className="lg:sticky lg:top-20 lg:self-start">
+                <div className="card p-5">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-cute text-lg font-semibold">รายการในตะกร้า</h3>
+                    <button onClick={() => setStage("menu")} className="text-xs font-semibold text-caramel-600 hover:underline">+ สั่งเพิ่ม</button>
+                  </div>
+                  <div className="mb-4 max-h-60 divide-y divide-dashed divide-cream-300 overflow-y-auto pr-1 text-sm">
+                    {cart.map((c, i) => (
+                      <div key={i} className="flex items-start justify-between gap-2 py-2.5 first:pt-0">
+                        <div>
+                          <div className="font-cute font-semibold text-cocoa-800">{byId.get(c.sizeId)?.name} × {c.qty}</div>
+                          <div className="text-xs text-cocoa-500">{summarizeFruits(c.fruits, byId)}</div>
+                          <div className="text-xs text-cocoa-500">กราโนล่า: {byId.get(c.granolaId)?.name}</div>
+                          {c.addons.map((a) => (
+                            <div key={a.id} className="text-xs text-honey-600">+ {byId.get(a.id)?.name}{a.pick ? ` (${byId.get(a.pick)?.name})` : ""}</div>
+                          ))}
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="font-cute font-bold">{money(unitPrice(c) * c.qty)}</div>
+                          <button onClick={() => setCart((x) => x.filter((_, j) => j !== i))} className="text-xs text-berry-600 hover:underline">ลบ</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1.5 border-t border-cream-200 pt-3 text-sm">
+                    <Row k={`${cartCups} ถ้วย`} v={money(cartTotal)} />
+                    <Row k="ค่าส่ง" v="ฟรี" />
+                    <Row k="รอบส่ง" v={slotId ? `${thaiDate(dateSel, menu.today)} ${todaySlots.find((x) => x.id === slotId)?.time ?? ""} น.` : "ยังไม่เลือก"} />
+                  </div>
+                  <div className="my-4 flex items-end justify-between border-t border-dashed border-cream-300 pt-4">
+                    <span className="text-cocoa-500">ยอดชำระ</span>
+                    <span className="font-cute text-4xl font-bold text-caramel-600">{money(cartTotal)}</span>
+                  </div>
+                  {err && <p className="mb-3 rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{err}</p>}
+                  <button onClick={submit} disabled={submitting || closed} className="btn-primary w-full !py-3 !text-base">
+                    {submitting ? "กำลังสร้างออเดอร์…" : "ไปจ่ายเงิน (QR พร้อมเพย์)"}
+                  </button>
+                  <p className="mt-3 text-center text-xs text-cocoa-400">โอนแล้วแนบสลิปในหน้าถัดไปได้เลยค่ะ</p>
                 </div>
-                <div className="my-4 flex items-end justify-between border-t border-dashed border-cream-300 pt-4">
-                  <span className="text-cocoa-500">ยอดชำระ</span>
-                  <span className="font-cute text-4xl font-bold text-caramel-600">{money(cartTotal)}</span>
-                </div>
-                {err && <p className="mb-3 rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{err}</p>}
-                <button onClick={submit} disabled={submitting || closed} className="btn-primary w-full !py-3 !text-base">
-                  {submitting ? "กำลังสร้างออเดอร์…" : "ไปจ่ายเงิน (QR พร้อมเพย์)"}
-                </button>
-                <p className="mt-3 text-center text-xs text-cocoa-400">โอนแล้วแนบสลิปในหน้าถัดไปได้เลยค่ะ</p>
-              </div>
-            </aside>
-          </div>
-        )}
-      </section>
+              </aside>
+            </div>
+          )}
+        </section>
+      )}
 
       <footer className="mx-auto mt-16 max-w-5xl px-4 text-center text-xs text-cocoa-400">
         <p className="font-cute text-sm font-semibold text-cocoa-500">{s.shop_name} · {s.shop_handle}</p>
@@ -776,11 +855,14 @@ export default function Storefront() {
         )}
       </footer>
 
-      {cartCups > 0 && (
-        <a href="#cart" className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-full bg-cocoa-800 px-5 py-3 text-white shadow-float md:hidden">
-          <span className="text-sm font-medium">{cartCups} ถ้วย</span>
-          <span className="font-cute text-lg font-bold">{money(cartTotal)} · ดูตะกร้า →</span>
-        </a>
+      {stage === "menu" && cartCups > 0 && (
+        <button
+          onClick={goCheckoutStage}
+          className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-full bg-cocoa-800 px-5 py-3 text-white shadow-float md:hidden"
+        >
+          <span className="text-sm font-medium">{cartCups} ถ้วยในตะกร้า</span>
+          <span className="font-cute text-lg font-bold">{money(cartTotal)} · ไปจัดส่ง →</span>
+        </button>
       )}
     </div>
   );
