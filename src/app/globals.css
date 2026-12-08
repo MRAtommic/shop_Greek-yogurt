@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cream: #fbf6ee;
+  --cocoa: #4a2f1e;
+  --caramel: #c45d32;
+  --honey: #ebb042;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--cream);
+  color: var(--cocoa);
+  font-family: var(--font-anuphan), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* faint tile grid like the poster background */
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(74, 47, 30, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74, 47, 30, 0.045) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-caramel-500 text-white shadow-soft hover:bg-caramel-600;
+  }
+  .btn-soft {
+    @apply btn border border-cream-300 bg-white text-cocoa-700 hover:bg-cream-100;
+  }
+  .btn-honey {
+    @apply btn bg-honey-400 text-cocoa-900 hover:bg-honey-500;
+  }
+  .btn-sage {
+    @apply btn bg-sage-600 text-white hover:bg-sage-700;
+  }
+  .btn-danger {
+    @apply btn border border-berry-100 bg-berry-50 text-berry-700 hover:bg-berry-100;
+  }
+  .btn-sm {
+    @apply px-3.5 py-1.5 text-xs;
+  }
+  .card {
+    @apply rounded-3xl border border-cream-300/70 bg-white shadow-card;
+  }
+  .field {
+    @apply w-full rounded-2xl border border-cream-300 bg-cream-50 px-4 py-2.5 text-sm text-cocoa-800 outline-none transition placeholder:text-cocoa-400/60 focus:border-caramel-400 focus:bg-white focus:ring-4 focus:ring-caramel-100/60;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold tracking-wide text-cocoa-500;
+  }
+  .chip {
+    @apply relative inline-flex select-none items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-2 text-sm font-medium text-cocoa-700 transition active:scale-95;
+  }
+  .chip-on {
+    @apply border-caramel-500 bg-caramel-50 text-caramel-700 shadow-soft;
+  }
+  .step-tag {
+    @apply inline-flex h-7 items-center rounded-full bg-caramel-600 px-3 text-xs font-bold text-white;
+  }
+  .sticker {
+    @apply inline-flex items-center rounded-full bg-honey-100 px-3 py-1 text-xs font-bold text-honey-600;
+  }
+}
+
+/* Leaflet tweaks */
+.leaflet-container {
+  font-family: inherit;
+  border-radius: 1.25rem;
+  z-index: 0;
+}
+.yg-pin {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop {
+  animation: pop 0.25s ease-out;
+}
+@keyframes pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(185, 61, 61, 0.35); }
+  50% { box-shadow: 0 0 0 7px rgba(185, 61, 61, 0); }
+}
+.pulse-ring {
+  animation: pulse-ring 1.6s ease-in-out infinite;
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

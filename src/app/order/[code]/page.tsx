@@ -1,0 +1,242 @@
+"use client";
+
+import { use, useCallback, useEffect, useRef, useState } from "react";
+import {
+  STATUS_FLOW,
+  STATUS_LABEL,
+  money,
+  thaiDate,
+  type OrderRow,
+} from "@/lib/shared";
+
+type Resp = {
+  order: Omit<OrderRow, "admin_note">;
+  qr: string | null;
+  promptpay_name: string;
+  promptpay_id_masked: string;
+  shop_handle: string;
+};
+
+async function compress(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  const img = await new Promise<HTMLImageElement>((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = rej;
+    i.src = url;
+  });
+  const max = 1200;
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k);
+  c.height = Math.round(img.height * k);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  return c.toDataURL("image/jpeg", 0.82);
+}
+
+export default function OrderPage({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = use(params);
+  const [data, setData] = useState<Resp | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [preview, setPreview] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/orders/${code}`, { cache: "no-store" });
+    if (r.status === 404) return setNotFound(true);
+    if (r.ok) setData(await r.json());
+  }, [code]);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 8000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function onFile(f: File | undefined) {
+    if (!f) return;
+    setMsg("");
+    setUploading(true);
+    try {
+      const image = await compress(f);
+      setPreview(image);
+      const r = await fetch(`/api/orders/${code}/slip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image }),
+      });
+      const d = await r.json();
+      if (!r.ok) setMsg(d.error ?? "ส่งสลิปไม่สำเร็จ");
+      else await load();
+    } catch {
+      setMsg("อ่านรูปไม่ได้ ลองรูปอื่นนะคะ");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function downloadQr() {
+    if (!data?.qr) return;
+    const a = document.createElement("a");
+    a.href = data.qr;
+    a.download = `promptpay-${code}.png`;
+    a.click();
+  }
+
+  if (notFound)
+    return (
+      <Shell>
+        <div className="card p-10 text-center">
+          <div className="mb-2 text-4xl">🔍</div>
+          <p className="font-cute text-lg font-semibold">ไม่พบออเดอร์ {code}</p>
+          <a href="/" className="btn-primary mt-5">กลับหน้าร้าน</a>
+        </div>
+      </Shell>
+    );
+  if (!data) return <Shell><div className="p-10 text-center font-cute text-caramel-600">กำลังโหลด…</div></Shell>;
+
+  const o = data.order;
+  const cancelled = o.status === "cancelled";
+  const stepIdx = o.status === "awaiting_payment" ? -1 : STATUS_FLOW.indexOf(o.status);
+  const needsPay = o.status === "awaiting_payment" || o.status === "slip_review";
+
+  return (
+    <Shell>
+      <div className="mb-5 text-center">
+        <p className="text-xs font-semibold tracking-widest text-cocoa-400">เลขออเดอร์</p>
+        <h1 className="font-cute text-4xl font-bold tracking-wider text-caramel-600">{o.code}</h1>
+        <p className="mt-1 text-xs text-cocoa-400">จดหรือแคปหน้านี้ไว้ เพื่อกลับมาเช็กสถานะได้ทุกเมื่อ</p>
+      </div>
+
+      {/* status */}
+      <div className="card mb-5 p-5">
+        {cancelled ? (
+          <p className="text-center font-cute text-lg font-semibold text-berry-700">ออเดอร์นี้ถูกยกเลิก — ทักร้านได้ที่ IG {data.shop_handle}</p>
+        ) : (
+          <>
+            <div className="mb-4 text-center">
+              <span className="inline-block rounded-full bg-caramel-500 px-5 py-1.5 font-cute text-base font-semibold text-white">
+                {STATUS_LABEL[o.status]}
+              </span>
+              <p className="mt-2 text-sm text-cocoa-500">{statusHint(o.status)}</p>
+            </div>
+            <ol className="flex items-start justify-between gap-1">
+              {STATUS_FLOW.map((st, i) => (
+                <li key={st} className="flex flex-1 flex-col items-center text-center">
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${i <= stepIdx ? "bg-sage-600 text-white" : "bg-cream-200 text-cocoa-400"} ${i === stepIdx ? "ring-4 ring-sage-100" : ""}`}>
+                    {i < stepIdx ? "✓" : i + 1}
+                  </span>
+                  <span className={`mt-1.5 text-[11px] leading-tight ${i <= stepIdx ? "font-semibold text-sage-700" : "text-cocoa-400"}`}>{STATUS_LABEL[st]}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </div>
+
+      {/* payment */}
+      {needsPay && (
+        <div className="card mb-5 overflow-hidden">
+          <div className="bg-[#1c3d6e] px-5 py-3 text-center font-cute font-semibold text-white">โอนผ่านพร้อมเพย์ (PromptPay)</div>
+          <div className="p-5 text-center">
+            {data.qr && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={data.qr} alt="PromptPay QR" className="mx-auto w-64 max-w-full rounded-2xl border border-cream-300 bg-white p-2" />
+            )}
+            <p className="mt-3 font-cute text-4xl font-bold text-caramel-600">{money(o.total)}</p>
+            <p className="text-xs text-cocoa-400">ยอดถูกล็อกใน QR แล้ว สแกนแล้วโอนได้เลย</p>
+            <p className="mt-2 text-sm text-cocoa-500">{data.promptpay_name} · {data.promptpay_id_masked}</p>
+            <button onClick={downloadQr} className="btn-soft btn-sm mt-3">⬇ บันทึกรูป QR</button>
+
+            <div className="mt-5 border-t border-dashed border-cream-300 pt-5">
+              <p className="mb-3 font-cute font-semibold">{o.has_slip ? "ส่งสลิปแล้ว — รอร้านตรวจสอบ ✨" : "โอนเสร็จแล้ว แนบสลิปตรงนี้เลย"}</p>
+              {(preview || o.has_slip) && preview && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt="slip" className="mx-auto mb-3 max-h-56 rounded-xl border border-cream-300" />
+              )}
+              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+              <button onClick={() => fileRef.current?.click()} disabled={uploading} className={o.has_slip ? "btn-soft" : "btn-primary"}>
+                {uploading ? "กำลังส่ง…" : o.has_slip ? "ส่งสลิปใหม่" : "📎 แนบสลิปการโอน"}
+              </button>
+              {msg && <p className="mt-2 text-xs text-berry-700">{msg}</p>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* details */}
+      <div className="card mb-5 p-5 text-sm">
+        <h3 className="mb-3 font-cute text-lg font-semibold">รายการสั่งซื้อ</h3>
+        <div className="divide-y divide-dashed divide-cream-300">
+          {o.items.map((c, i) => (
+            <div key={i} className="flex justify-between gap-3 py-2.5">
+              <div>
+                <div className="font-semibold">{c.size} × {c.qty}</div>
+                <div className="text-cocoa-500">{groupFruit(c.fruits)}</div>
+                <div className="text-cocoa-500">กราโนล่า: {c.granola}</div>
+                {c.addons.map((a, j) => <div key={j} className="text-honey-600">+ {a.name}{a.pick ? ` (${a.pick})` : ""}</div>)}
+              </div>
+              <div className="font-cute font-bold">{money(c.unit * c.qty)}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex justify-between border-t border-cream-300 pt-3 font-cute text-lg font-bold">
+          <span>รวม (ส่งฟรี)</span><span className="text-caramel-600">{money(o.total)}</span>
+        </div>
+      </div>
+
+      <div className="card mb-8 space-y-1.5 p-5 text-sm">
+        <h3 className="mb-2 font-cute text-lg font-semibold">การจัดส่ง</h3>
+        <KV k="รอบส่ง" v={`${thaiDate(o.slot_date)} · ${o.slot_time} น.`} />
+        <KV k="ผู้รับ" v={`${o.nickname} · ${o.phone}`} />
+        <KV k="สถานที่" v={`${o.dorm} · ${o.spot}`} />
+        {o.note && <KV k="หมายเหตุ" v={o.note} />}
+      </div>
+
+      <div className="text-center"><a href="/" className="btn-soft">← กลับหน้าร้าน</a></div>
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="bg-grid min-h-screen">
+      <header className="border-b border-cream-300/70 bg-cream-100/95">
+        <div className="mx-auto flex max-w-xl items-center gap-2.5 px-4 py-3">
+          <a href="/" className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 text-lg">🥣</span>
+            <span className="font-cute text-lg font-bold text-cocoa-800">กรีกโยเกิร์ต</span>
+          </a>
+        </div>
+      </header>
+      <main className="mx-auto max-w-xl px-4 py-8">{children}</main>
+    </div>
+  );
+}
+
+function KV({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex gap-3"><span className="w-16 shrink-0 text-cocoa-400">{k}</span><span className="font-medium">{v}</span></div>
+  );
+}
+
+function groupFruit(f: string[]) {
+  const m = new Map<string, number>();
+  f.forEach((x) => m.set(x, (m.get(x) ?? 0) + 1));
+  return "ผลไม้: " + [...m].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(", ");
+}
+
+function statusHint(s: string) {
+  switch (s) {
+    case "awaiting_payment": return "สแกน QR เพื่อโอนเงิน แล้วแนบสลิปด้านล่างนะคะ";
+    case "slip_review": return "ร้านกำลังตรวจสอบสลิปของคุณ";
+    case "queued": return "ชำระเงินเรียบร้อย ร้านรับออเดอร์แล้ว รอคิวทำค่ะ";
+    case "making": return "กำลังทำกรีกโยเกิร์ตให้อยู่นะคะ 🥣";
+    case "ready": return "เตรียมเสร็จแล้ว รอไรเดอร์ออกส่งตามรอบ 🛵";
+    case "delivered": return "ส่งเรียบร้อย ขอบคุณที่อุดหนุนนะคะ 💛";
+    default: return "";
+  }
+}
