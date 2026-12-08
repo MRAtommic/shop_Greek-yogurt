@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -13,7 +14,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import type { OrderRow } from "@/lib/shared";
+import { assetPath, type OrderRow } from "@/lib/shared";
 import { CLOUD_SYNCED } from "@/lib/clientApi";
 import { api, beep } from "./api";
 import QueueTab from "./QueueTab";
@@ -124,7 +125,13 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
       <header className="sticky top-0 z-30 border-b border-cream-300/80 bg-white/95 backdrop-blur-sm no-print">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-cocoa-800 font-cute text-sm font-bold text-white">Y</span>
+            <Image
+              src={assetPath("/images/shop-logo.png")}
+              alt="กรีกโยเกิร์ต"
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-full object-cover shadow-soft ring-1 ring-cream-300"
+            />
             <div className="font-cute font-bold leading-tight text-cocoa-800">
               หลังบ้าน<span className="block text-[11px] font-medium text-cocoa-400">กรีกโยเกิร์ต · @yogreek._yogurt</span>
             </div>

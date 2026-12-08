@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Crosshair, Search } from "lucide-react";
+import { Crosshair, MapPin, Search, X } from "lucide-react";
 
 export type LatLng = { lat: number; lng: number };
 
@@ -19,7 +19,7 @@ type Props = {
   googleMapsKey?: string;
 };
 
-type Hit = { label: string; lat: number; lng: number };
+type Hit = { label: string; sub?: string; lat?: number; lng?: number; placeId?: string; local?: boolean };
 
 const pinHtml = (color: string, kind: "drop" | "shop" = "drop") => `
 <div style="position:relative;width:32px;height:42px">
@@ -43,7 +43,7 @@ function loadGoogleMaps(key: string) {
   if (!w.__ygGmapsPromise) {
     w.__ygGmapsPromise = new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&language=th&region=TH`;
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places&language=th&region=TH`;
       s.async = true;
       s.onload = () => (w.google?.maps ? res(w.google) : rej(new Error("Google Maps unavailable")));
       s.onerror = () => rej(new Error("Failed to load Google Maps"));
@@ -54,7 +54,7 @@ function loadGoogleMaps(key: string) {
 }
 
 export default function MapPicker(props: Props) {
-  const key = (props.googleMapsKey ?? "").trim();
+  const key = (props.googleMapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "").trim();
   const [gmapsReady, setGmapsReady] = useState(false);
   const [gmapsFailed, setGmapsFailed] = useState(false);
 
@@ -102,6 +102,7 @@ function GoogleMapView({
   const [hits, setHits] = useState<Hit[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchErr, setSearchErr] = useState("");
+  const skipNextAuto = useRef(false);
 
   useEffect(() => {
     const g = (window as GWindow).google;
@@ -201,6 +202,49 @@ function GoogleMapView({
     if (flyTo.setPin) m.__place?.({ lat: flyTo.lat, lng: flyTo.lng });
   }, [flyTo?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    const term = q.trim();
+    if (skipNextAuto.current) { skipNextAuto.current = false; return; }
+    if (term.length < 2) { setHits([]); setSearchErr(""); return; }
+
+    const localHits: Hit[] = (markers ?? [])
+      .filter((d) => d.name.toLowerCase().includes(term.toLowerCase()))
+      .slice(0, 3)
+      .map((d) => ({ label: d.name, sub: "จุดแนะนำใกล้ร้าน", lat: d.lat, lng: d.lng, local: true }));
+
+    const t = setTimeout(() => {
+      const g = (window as GWindow).google;
+      if (!g?.maps) return;
+      if (g.maps.places?.AutocompleteService) {
+        setSearching(true);
+        const svc = new g.maps.places.AutocompleteService();
+        svc.getPlacePredictions(
+          {
+            input: term,
+            componentRestrictions: { country: "th" },
+            locationBias: new g.maps.LatLng(center.lat, center.lng),
+          },
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (preds: any[] | null, status: string) => {
+            setSearching(false);
+            if (status === "OK" && preds?.length) {
+              const gHits: Hit[] = preds.slice(0, 5).map((p) => ({
+                label: p.structured_formatting?.main_text || p.description,
+                sub: p.structured_formatting?.secondary_text || "",
+                placeId: p.place_id,
+              }));
+              setHits([...localHits, ...gHits]);
+              setSearchErr("");
+            } else {
+              setHits(localHits);
+            }
+          }
+        );
+      }
+    }, 260);
+    return () => clearTimeout(t);
+  }, [q, center.lat, center.lng, markers]);
+
   function searchPlace(e: React.FormEvent) {
     e.preventDefault();
     const g = (window as GWindow).google;
@@ -226,14 +270,36 @@ function GoogleMapView({
     });
   }
 
-  function pickHit(h: Hit) {
-    setHits([]);
-    setQ(h.label);
-    const p = { lat: h.lat, lng: h.lng };
+  function applyCoords(p: LatLng) {
     mapRef.current?.panTo(p);
     mapRef.current?.setZoom(17);
     mapRef.current?.__place?.(p);
     onChangeRef.current(p);
+  }
+
+  function pickHit(h: Hit) {
+    skipNextAuto.current = true;
+    setHits([]);
+    setSearchErr("");
+    setQ(h.sub ? `${h.label} (${h.sub})` : h.label);
+    if (h.lat != null && h.lng != null) {
+      applyCoords({ lat: h.lat, lng: h.lng });
+      return;
+    }
+    const g = (window as GWindow).google;
+    if (h.placeId && g?.maps) {
+      setSearching(true);
+      const geo = new g.maps.Geocoder();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      geo.geocode({ placeId: h.placeId }, (results: any[], status: string) => {
+        setSearching(false);
+        if (status === "OK" && results?.[0]?.geometry?.location) {
+          applyCoords({ lat: results[0].geometry.location.lat(), lng: results[0].geometry.location.lng() });
+        } else {
+          setSearchErr("ดึงพิกัดสถานที่นี้ไม่สำเร็จ ลองเลือกอันอื่นหรือปักหมุดบนแผนที่นะคะ");
+        }
+      });
+    }
   }
 
   return (
@@ -283,6 +349,7 @@ function LeafletMapView({
   const [hits, setHits] = useState<Hit[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchErr, setSearchErr] = useState("");
+  const skipNextAuto = useRef(false);
 
   useEffect(() => {
     if (!el.current || map.current) return;
@@ -392,29 +459,106 @@ function LeafletMapView({
     if (flyTo.setPin) m._place?.(flyTo);
   }, [flyTo?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function searchPlace(e: React.FormEvent) {
-    e.preventDefault();
-    if (!q.trim()) return;
+  async function runFreeSearch(term: string, signal?: AbortSignal, showEmptyErr = false) {
+    const localHits: Hit[] = (markers ?? [])
+      .filter((d) => d.name.toLowerCase().includes(term.toLowerCase()))
+      .slice(0, 3)
+      .map((d) => ({ label: d.name, sub: "จุดแนะนำใกล้ร้าน", lat: d.lat, lng: d.lng, local: true }));
+
+    if (localHits.length) setHits(localHits);
     setSearching(true);
     setSearchErr("");
-    setHits([]);
     try {
-      const r = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=th&accept-language=th&limit=5&q=${encodeURIComponent(q.trim())}`
-      );
-      const data = (await r.json()) as { display_name: string; lat: string; lon: string }[];
-      if (!data.length) setSearchErr("ไม่พบสถานที่นี้ ลองพิมพ์ชื่อถนน ซอย หรือมหาลัยใกล้เคียงนะคะ");
-      else setHits(data.map((d) => ({ label: d.display_name, lat: Number(d.lat), lng: Number(d.lon) })));
-    } catch {
-      setSearchErr("ค้นหาไม่สำเร็จ ลองเลื่อนแผนที่แล้วแตะปักหมุดได้เลยค่ะ");
+      let remoteHits: Hit[] = [];
+      try {
+        const pr = await fetch(
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(term)}&lat=${center.lat}&lon=${center.lng}&limit=6`,
+          { signal }
+        );
+        if (pr.ok) {
+          const pj = (await pr.json()) as {
+            features?: {
+              geometry?: { coordinates?: [number, number] };
+              properties?: { name?: string; street?: string; district?: string; city?: string; state?: string; countrycode?: string; country?: string };
+            }[];
+          };
+          const feats = (pj.features ?? []).filter((f) => {
+            const cc = f.properties?.countrycode;
+            const c = f.properties?.country ?? "";
+            return !cc || cc === "TH" || c === "Thailand" || c.includes("ไทย");
+          });
+          remoteHits = feats
+            .map((f) => {
+              const coords = f.geometry?.coordinates;
+              const prp = f.properties ?? {};
+              const title = prp.name || prp.street || prp.district || prp.city || "";
+              const sub = [prp.street !== title ? prp.street : "", prp.district, prp.city, prp.state]
+                .filter(Boolean)
+                .join(", ");
+              return coords && title
+                ? { label: title, sub: sub || undefined, lat: coords[1], lng: coords[0] }
+                : null;
+            })
+            .filter((x): x is NonNullable<typeof x> => x !== null);
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+      }
+
+      if (!remoteHits.length) {
+        const vb = `${center.lng - 0.35},${center.lat - 0.35},${center.lng + 0.35},${center.lat + 0.35}`;
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&countrycodes=th&accept-language=th&viewbox=${vb}&limit=5&q=${encodeURIComponent(term)}`,
+          { signal }
+        );
+        const data = (await r.json()) as { display_name: string; lat: string; lon: string }[];
+        remoteHits = data.map((d) => {
+          const parts = d.display_name.split(",").map((s) => s.trim());
+          return {
+            label: parts[0] || d.display_name,
+            sub: parts.slice(1, 4).join(", ") || undefined,
+            lat: Number(d.lat),
+            lng: Number(d.lon),
+          };
+        });
+      }
+
+      const combined = [...localHits, ...remoteHits].slice(0, 6);
+      setHits(combined);
+      if (!combined.length && showEmptyErr) {
+        setSearchErr("ไม่พบสถานที่นี้ ลองพิมพ์ชื่อถนน ซอย หรือมหาลัยใกล้เคียงนะคะ");
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") return;
+      if (showEmptyErr) setSearchErr("ค้นหาไม่สำเร็จ ลองเลื่อนแผนที่แล้วแตะปักหมุดได้เลยค่ะ");
     } finally {
-      setSearching(false);
+      if (!signal?.aborted) setSearching(false);
     }
   }
 
+  useEffect(() => {
+    const term = q.trim();
+    if (skipNextAuto.current) { skipNextAuto.current = false; return; }
+    if (term.length < 2) { setHits([]); setSearchErr(""); return; }
+    const ac = new AbortController();
+    const t = setTimeout(() => { runFreeSearch(term, ac.signal, false); }, 350);
+    return () => { clearTimeout(t); ac.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, center.lat, center.lng, JSON.stringify(markers)]);
+
+  async function searchPlace(e: React.FormEvent) {
+    e.preventDefault();
+    const term = q.trim();
+    if (!term) return;
+    await runFreeSearch(term, undefined, true);
+  }
+
   function pickHit(h: Hit) {
+    if (h.lat == null || h.lng == null) return;
+    skipNextAuto.current = true;
     setHits([]);
-    setQ(h.label);
+    setSearchErr("");
+    setQ(h.sub ? `${h.label} (${h.sub})` : h.label);
     const p = { lat: h.lat, lng: h.lng };
     const m = map.current as (L.Map & { _place?: (p: LatLng) => void }) | null;
     m?.flyTo([p.lat, p.lng], 17, { duration: 0.6 });
@@ -478,12 +622,22 @@ function SearchBar({
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cocoa-400" />
           <input
             type="text"
-            className="field !py-2 !pl-9 text-sm"
+            className="field !py-2 !pl-9 !pr-8 text-sm"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onSearch(e); } }}
-            placeholder="ค้นหาชื่อหอ ซอย มหาลัย หรือสถานที่…"
+            placeholder="พิมพ์ชื่อหอ ซอย หรือสถานที่ (ค้นหาให้อัตโนมัติ)…"
           />
+          {q && (
+            <button
+              type="button"
+              onClick={() => setQ("")}
+              aria-label="ล้างคำค้นหา"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-cocoa-400 hover:bg-cream-200 hover:text-cocoa-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
         <button type="button" onClick={onSearch} disabled={!q.trim() || searching} className="btn-soft btn-sm shrink-0">
           {searching ? "ค้นหา…" : "ค้นหา"}
@@ -491,15 +645,19 @@ function SearchBar({
       </div>
       {err && <p className="mt-1 text-xs text-cocoa-500">{err}</p>}
       {hits.length > 0 && (
-        <div className="mt-1.5 max-h-48 overflow-y-auto rounded-2xl border border-cream-300 bg-white shadow-card">
+        <div className="absolute inset-x-0 top-full z-[500] mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-cream-300 bg-white shadow-float">
           {hits.map((h, i) => (
             <button
               key={i}
               type="button"
               onClick={() => onPick(h)}
-              className="block w-full border-b border-cream-200 px-3.5 py-2.5 text-left text-xs text-cocoa-700 last:border-0 hover:bg-cream-50"
+              className="flex w-full items-start gap-2.5 border-b border-cream-200 px-3.5 py-2.5 text-left last:border-0 hover:bg-cream-50"
             >
-              {h.label}
+              <MapPin className={`mt-0.5 h-4 w-4 shrink-0 ${h.local ? "text-caramel-500" : "text-cocoa-400"}`} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-cocoa-800">{h.label}</span>
+                {h.sub && <span className="block truncate text-[11px] text-cocoa-400">{h.sub}</span>}
+              </span>
             </button>
           ))}
         </div>

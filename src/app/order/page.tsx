@@ -1,10 +1,12 @@
 "use client";
 
+import NextImage from "next/image";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, Copy, Download, Instagram, Paperclip, Search } from "lucide-react";
 import {
+  assetPath,
   igUrl,
   STATUS_FLOW,
   STATUS_LABEL,
@@ -272,7 +274,13 @@ function Shell({ children }: { children: React.ReactNode }) {
       <header className="border-b border-cream-300/70 bg-cream-50/95">
         <div className="mx-auto flex max-w-xl items-center gap-2.5 px-4 py-3">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 font-cute text-sm font-bold text-white">Y</span>
+            <NextImage
+              src={assetPath("/images/shop-logo.png")}
+              alt="กรีกโยเกิร์ต"
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-full object-cover shadow-soft ring-1 ring-cream-300"
+            />
             <span className="font-cute text-lg font-bold text-cocoa-800">กรีกโยเกิร์ต</span>
           </Link>
         </div>

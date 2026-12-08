@@ -374,9 +374,13 @@ export default function Storefront() {
       <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-50/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <a href="#" onClick={onLogoTap} className="flex select-none items-center gap-3 text-left">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 font-cute text-sm font-bold text-white shadow-soft">
-              Y
-            </span>
+            <Image
+              src={assetPath("/images/shop-logo.png")}
+              alt={s.shop_name}
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-full object-cover shadow-soft ring-1 ring-cream-300"
+            />
             <span className="font-cute text-lg font-bold text-cocoa-800">{s.shop_name}</span>
           </a>
           <nav className="flex items-center gap-1 text-xs font-medium text-cocoa-600 sm:gap-1.5 sm:text-sm">
