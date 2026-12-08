@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -110,6 +110,7 @@ export default function Storefront() {
   const [foundOrders, setFoundOrders] = useState<PhoneOrder[] | null>(null);
   const [trackErr, setTrackErr] = useState("");
   const [trackBusy, setTrackBusy] = useState(false);
+  const logoTap = useRef({ count: 0, last: 0 });
 
   const load = useCallback(async () => {
     try {
@@ -355,12 +356,24 @@ export default function Storefront() {
     router.push(`/order?code=${q.toUpperCase()}`);
   }
 
+  function onLogoTap(e: React.MouseEvent) {
+    const now = Date.now();
+    if (now - logoTap.current.last > 1800) logoTap.current.count = 0;
+    logoTap.current.last = now;
+    logoTap.current.count += 1;
+    if (logoTap.current.count >= 5) {
+      e.preventDefault();
+      logoTap.current.count = 0;
+      router.push("/admin");
+    }
+  }
+
   return (
     <div className="min-h-screen bg-cream-100 pb-28">
       {/* top bar */}
       <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-50/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <a href="#" className="flex items-center gap-3 text-left">
+          <a href="#" onClick={onLogoTap} className="flex select-none items-center gap-3 text-left">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 font-cute text-sm font-bold text-white shadow-soft">
               Y
             </span>
