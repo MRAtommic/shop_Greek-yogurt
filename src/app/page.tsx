@@ -321,18 +321,6 @@ export default function Storefront() {
           </a>
           <nav className="flex items-center gap-1 text-xs font-medium text-cocoa-600 sm:gap-1.5 sm:text-sm">
             <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">สั่งเลย</a>
-            {igUrl(s.shop_handle) && (
-              <a
-                href={igUrl(s.shop_handle)}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Instagram ร้าน"
-                title={`เปิด IG ${s.shop_handle}`}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-cocoa-600 hover:bg-cream-200/70 hover:text-caramel-600 sm:h-9 sm:w-9"
-              >
-                <Instagram className="h-4 w-4" />
-              </a>
-            )}
             <button onClick={() => setTrackOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-cream-200/70 sm:px-3.5">
               <span>เช็กออเดอร์</span>
               {myOrders.length > 0 && (
