@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrderRow } from "@/lib/shared";
+import { CLOUD_SYNCED } from "@/lib/clientApi";
 import { api, beep } from "./api";
 import QueueTab from "./QueueTab";
 import PrepTab from "./PrepTab";
@@ -53,7 +55,7 @@ function Login({ onDone }: { onDone: () => void }) {
         <input autoFocus type="password" inputMode="numeric" className="field text-center text-2xl tracking-[0.5em]" value={pin} onChange={(e) => { setPin(e.target.value); setErr(""); }} placeholder="••••" />
         {err && <p className="mt-3 rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{err}</p>}
         <button className="btn-primary mt-4 w-full !py-3" disabled={!pin}>เข้าสู่ระบบ</button>
-        <a href="/" className="mt-4 inline-block text-xs text-cocoa-400 hover:underline">← กลับหน้าร้าน</a>
+        <Link href="/" className="mt-4 inline-block text-xs text-cocoa-400 hover:underline">← กลับหน้าร้าน</Link>
       </form>
     </div>
   );
@@ -115,7 +117,7 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem("yg_sound", v ? "1" : "0"); if (v) beep(); }} className="btn-soft btn-sm">{sound ? "🔔 เสียงเปิด" : "🔕 เสียงปิด"}</button>
             <button onClick={toggleShop} className={`btn-sm btn ${shopOpen ? "bg-sage-600 text-white" : "bg-berry-600 text-white"}`}>{shopOpen ? "🟢 ร้านเปิดรับออเดอร์" : "🔴 ร้านปิดอยู่"}</button>
-            <a href="/" target="_blank" className="btn-soft btn-sm">ดูหน้าร้าน ↗</a>
+            <Link href="/" target="_blank" className="btn-soft btn-sm">ดูหน้าร้าน ↗</Link>
             <button onClick={onLogout} className="btn-soft btn-sm">ออก</button>
           </div>
         </div>
@@ -133,6 +135,11 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
       {toast && <div className="pop fixed left-1/2 top-24 z-50 -translate-x-1/2 rounded-full bg-cocoa-800 px-6 py-3 text-sm font-semibold text-white shadow-float">{toast}</div>}
 
       <main className="mx-auto max-w-7xl px-4 py-6">
+        {!CLOUD_SYNCED && (
+          <div className="mb-4 rounded-2xl border border-caramel-400/40 bg-caramel-50 px-4 py-3 text-xs text-cocoa-600">
+            🌐 <b>โหมด Static (LocalStorage):</b> ตอนนี้เว็บกำลังทำงานบนเบราว์เซอร์เครื่องนี้ — ถ้าต้องการให้ลูกค้าสั่งจากมือถือแล้วออเดอร์เด้งเข้าหลังบ้านข้ามเครื่องบน GitHub Pages สามารถเชื่อม <b>Supabase ฟรี</b> ด้วยไฟล์ <code>supabase/schema.sql</code> ใน Repo ได้ทันที
+          </div>
+        )}
         {defaultPin && tab !== "settings" && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-honey-50 px-4 py-3 text-sm text-honey-600">
             ⚠️ ยังใช้ PIN เริ่มต้น (1234) และพร้อมเพย์ตัวอย่างอยู่ — ไปที่ &quot;ตั้งค่า&quot; เพื่อใส่เลขพร้อมเพย์จริงและเปลี่ยน PIN

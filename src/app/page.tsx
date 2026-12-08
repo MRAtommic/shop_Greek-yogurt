@@ -2,9 +2,11 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  assetPath,
   haversineKm,
   money,
   thaiDate,
@@ -12,6 +14,7 @@ import {
   type Dorm,
   type Item,
 } from "@/lib/shared";
+import { clientApi } from "@/lib/clientApi";
 import type { LatLng } from "@/components/MapPicker";
 
 const MapPicker = dynamic(() => import("@/components/MapPicker"), {
@@ -71,9 +74,9 @@ export default function Storefront() {
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/menu", { cache: "no-store" });
+      const r = await clientApi<MenuData>("/api/menu");
       if (!r.ok) throw new Error();
-      const d: MenuData = await r.json();
+      const d = r.data;
       setMenu(d);
       setDateSel((cur) => cur || d.today);
       setSizeId((cur) => cur ?? d.items.find((i) => i.kind === "size" && i.available)?.id ?? null);
@@ -209,24 +212,19 @@ export default function Storefront() {
     if (outOfArea) return setErr("ตำแหน่งนี้อยู่นอกพื้นที่จัดส่งค่ะ");
     setSubmitting(true);
     try {
-      const r = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cups: cart, slotId, nickname, phone, contactType, contact,
-          dorm: dormName, spot, lat: pin.lat, lng: pin.lng, note,
-        }),
+      const r = await clientApi<{ code: string; total: number }>("/api/orders", "POST", {
+        cups: cart, slotId, nickname, phone, contactType, contact,
+        dorm: dormName, spot, lat: pin.lat, lng: pin.lng, note,
       });
-      const d = await r.json();
       if (!r.ok) {
-        setErr(d.error ?? "สั่งซื้อไม่สำเร็จ");
+        setErr(r.data.error ?? "สั่งซื้อไม่สำเร็จ");
         load();
         return;
       }
       localStorage.setItem(PROFILE_KEY, JSON.stringify({ nickname, phone, contactType, contact, dormName, spot, pin }));
-      localStorage.setItem(LAST_ORDER_KEY, d.code);
+      localStorage.setItem(LAST_ORDER_KEY, r.data.code);
       setCart([]);
-      router.push(`/order/${d.code}`);
+      router.push(`/order?code=${r.data.code}`);
     } catch {
       setErr("เชื่อมต่อไม่ได้ ลองใหม่อีกครั้งนะคะ");
     } finally {
@@ -278,14 +276,14 @@ export default function Storefront() {
             onSubmit={(e) => {
               e.preventDefault();
               const c = trackCode.trim().toUpperCase();
-              if (c) router.push(`/order/${c}`);
+              if (c) router.push(`/order?code=${c}`);
             }}
             className="mx-auto flex max-w-5xl flex-wrap items-center justify-end gap-2"
           >
             {lastOrder && (
-              <a href={`/order/${lastOrder}`} className="rounded-full bg-honey-50 px-3 py-1.5 text-xs font-semibold text-honey-600 hover:bg-honey-100">
+              <Link href={`/order?code=${lastOrder}`} className="rounded-full bg-honey-50 px-3 py-1.5 text-xs font-semibold text-honey-600 hover:bg-honey-100">
                 ออเดอร์ล่าสุด: {lastOrder} →
-              </a>
+              </Link>
             )}
             <input
               className="field !w-48 !py-1.5 text-xs uppercase"
@@ -324,7 +322,7 @@ export default function Storefront() {
           </div>
           <div className="relative">
             <div className="overflow-hidden rounded-[2.2rem] border-4 border-white shadow-float md:rotate-2">
-              <Image src="/images/hero-bowls.jpg" alt="กรีกโยเกิร์ตโฮมเมด" width={376} height={230} priority className="h-auto w-full" />
+              <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={376} height={230} priority className="h-auto w-full" />
             </div>
           </div>
         </div>
@@ -354,7 +352,7 @@ export default function Storefront() {
                   return (
                     <button key={z.id} disabled={!z.available} onClick={() => setSizeId(z.id)}
                       className={`relative overflow-hidden rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${on ? "border-caramel-500 bg-caramel-50" : "border-cream-300 bg-cream-50 hover:border-caramel-400/60"} ${!z.available ? "opacity-50" : ""}`}>
-                      {z.image && <Image src={z.image} alt={z.name} width={96} height={98} className="mx-auto mb-2 h-24 w-24 rounded-xl object-cover" />}
+                      {z.image && <Image src={assetPath(z.image)} alt={z.name} width={96} height={98} className="mx-auto mb-2 h-24 w-24 rounded-xl object-cover" />}
                       <div className="font-cute text-lg font-bold">{z.name}</div>
                       <div className="text-xs text-cocoa-400">กรีก {z.grams} กรัม</div>
                       <div className="mt-1 font-cute text-xl font-bold text-caramel-600">{z.price}฿</div>
@@ -407,7 +405,7 @@ export default function Storefront() {
                   return (
                     <button key={g.id} disabled={!g.available} onClick={() => setGranolaId(g.id)}
                       className={`relative flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${on ? "border-caramel-500 bg-caramel-50" : "border-cream-300 bg-cream-50 hover:border-caramel-400/60"} ${!g.available ? "opacity-50" : ""}`}>
-                      {g.image && <Image src={g.image} alt={g.name} width={56} height={56} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white" />}
+                      {g.image && <Image src={assetPath(g.image)} alt={g.name} width={56} height={56} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white" />}
                       <span className="font-cute font-semibold leading-tight">{g.name}{!g.available && <span className="ml-1 text-[10px] text-berry-600">(หมด)</span>}</span>
                       {on && <span className="pop absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-caramel-500 text-[10px] text-white">✓</span>}
                     </button>
@@ -619,7 +617,7 @@ export default function Storefront() {
       <footer className="mx-auto mt-16 max-w-5xl px-4 text-center text-xs text-cocoa-400">
         <p className="font-cute text-sm font-semibold text-cocoa-500">{s.shop_name} · {s.shop_handle}</p>
         <p className="mt-1">ทำสดใหม่ ส่งเป็นรอบ · ทักถามได้ที่ IG {s.shop_handle}</p>
-        <a href="/admin" className="mt-4 inline-block opacity-40 hover:opacity-100">สำหรับร้านค้า</a>
+        <Link href="/admin" className="mt-4 inline-block opacity-40 hover:opacity-100">สำหรับร้านค้า</Link>
       </footer>
 
       {/* floating cart bar (mobile) */}

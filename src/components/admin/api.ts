@@ -1,20 +1,4 @@
-export async function api<T = unknown>(
-  path: string,
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET",
-  body?: unknown
-): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
-  const r = await fetch(path, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-  });
-  let data = {} as T & { error?: string };
-  try {
-    data = await r.json();
-  } catch { /* empty */ }
-  return { ok: r.ok, status: r.status, data };
-}
+export { clientApi as api } from "@/lib/clientApi";
 
 export function beep() {
   try {

@@ -171,6 +171,13 @@ export function cupCount(items: CupSnap[]) {
   return items.reduce((s, c) => s + c.qty, 0);
 }
 
+export function assetPath(p: string | null | undefined) {
+  if (!p) return "";
+  if (p.startsWith("http") || p.startsWith("data:")) return p;
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  return `${base}${p.startsWith("/") ? p : `/${p}`}`;
+}
+
 export function mapsView(lat: number, lng: number) {
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 }

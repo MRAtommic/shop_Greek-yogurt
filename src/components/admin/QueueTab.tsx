@@ -18,6 +18,7 @@ import {
   type Urgency,
 } from "@/lib/shared";
 import { api } from "./api";
+import { resolveSlipSrc } from "@/lib/clientApi";
 
 const URG_STYLE: Record<Urgency, string> = {
   overdue: "bg-berry-600 text-white pulse-ring",
@@ -81,7 +82,7 @@ export default function QueueTab({
   onChange: () => void;
 }) {
   const [tick, setTick] = useState(0);
-  const [slip, setSlip] = useState<string | null>(null);
+  const [slip, setSlip] = useState<{ code: string; src: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
 
@@ -218,7 +219,7 @@ export default function QueueTab({
                           <td className="px-2 py-3">
                             <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[o.status]}`}>{STATUS_LABEL[o.status]}</span>
                             {o.has_slip ? (
-                              <button onClick={() => setSlip(o.code)} className="mt-1.5 block text-xs font-semibold text-caramel-600 hover:underline">🧾 ดูสลิป</button>
+                              <button onClick={async () => { const src = await resolveSlipSrc(o.code); setSlip({ code: o.code, src }); }} className="mt-1.5 block text-xs font-semibold text-caramel-600 hover:underline">🧾 ดูสลิป</button>
                             ) : null}
                           </td>
                           <td className="px-4 py-3">
@@ -258,11 +259,15 @@ export default function QueueTab({
       {slip && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-cocoa-900/70 p-4" onClick={() => setSlip(null)}>
           <div className="max-h-full overflow-auto rounded-3xl bg-white p-3" onClick={(e) => e.stopPropagation()}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/slips/${slip}`} alt="slip" className="max-h-[80vh] rounded-2xl" />
+            {slip.src ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={slip.src} alt="slip" className="max-h-[80vh] rounded-2xl" />
+            ) : (
+              <div className="p-8 text-sm text-cocoa-400">ไม่พบรูปสลิป</div>
+            )}
             <div className="mt-3 flex justify-between gap-2">
               {(() => {
-                const o = orders.find((x) => x.code === slip);
+                const o = orders.find((x) => x.code === slip.code);
                 return o ? <span className="self-center text-sm font-cute font-semibold">ยอดที่ต้องได้รับ: {money(o.total)}</span> : <span />;
               })()}
               <button onClick={() => setSlip(null)} className="btn-soft btn-sm">ปิด</button>

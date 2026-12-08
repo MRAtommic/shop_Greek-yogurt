@@ -1,6 +1,8 @@
 "use client";
 
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   STATUS_FLOW,
   STATUS_LABEL,
@@ -8,6 +10,7 @@ import {
   thaiDate,
   type OrderRow,
 } from "@/lib/shared";
+import { clientApi } from "@/lib/clientApi";
 
 type Resp = {
   order: Omit<OrderRow, "admin_note">;
@@ -35,8 +38,17 @@ async function compress(file: File): Promise<string> {
   return c.toDataURL("image/jpeg", 0.82);
 }
 
-export default function OrderPage({ params }: { params: Promise<{ code: string }> }) {
-  const { code } = use(params);
+export default function OrderPage() {
+  return (
+    <Suspense fallback={<Shell><div className="p-10 text-center font-cute text-caramel-600">กำลังโหลด…</div></Shell>}>
+      <OrderInner />
+    </Suspense>
+  );
+}
+
+function OrderInner() {
+  const sp = useSearchParams();
+  const code = (sp.get("code") ?? "").trim().toUpperCase();
   const [data, setData] = useState<Resp | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -45,9 +57,10 @@ export default function OrderPage({ params }: { params: Promise<{ code: string }
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
-    const r = await fetch(`/api/orders/${code}`, { cache: "no-store" });
+    if (!code) { setNotFound(true); return; }
+    const r = await clientApi<Resp>(`/api/orders/${encodeURIComponent(code)}`);
     if (r.status === 404) return setNotFound(true);
-    if (r.ok) setData(await r.json());
+    if (r.ok) setData(r.data);
   }, [code]);
 
   useEffect(() => {
@@ -57,19 +70,14 @@ export default function OrderPage({ params }: { params: Promise<{ code: string }
   }, [load]);
 
   async function onFile(f: File | undefined) {
-    if (!f) return;
+    if (!f || !code) return;
     setMsg("");
     setUploading(true);
     try {
       const image = await compress(f);
       setPreview(image);
-      const r = await fetch(`/api/orders/${code}/slip`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image }),
-      });
-      const d = await r.json();
-      if (!r.ok) setMsg(d.error ?? "ส่งสลิปไม่สำเร็จ");
+      const r = await clientApi(`/api/orders/${encodeURIComponent(code)}/slip`, "POST", { image });
+      if (!r.ok) setMsg(r.data.error ?? "ส่งสลิปไม่สำเร็จ");
       else await load();
     } catch {
       setMsg("อ่านรูปไม่ได้ ลองรูปอื่นนะคะ");
@@ -92,7 +100,7 @@ export default function OrderPage({ params }: { params: Promise<{ code: string }
         <div className="card p-10 text-center">
           <div className="mb-2 text-4xl">🔍</div>
           <p className="font-cute text-lg font-semibold">ไม่พบออเดอร์ {code}</p>
-          <a href="/" className="btn-primary mt-5">กลับหน้าร้าน</a>
+          <Link href="/" className="btn-primary mt-5">กลับหน้าร้าน</Link>
         </div>
       </Shell>
     );
@@ -111,7 +119,6 @@ export default function OrderPage({ params }: { params: Promise<{ code: string }
         <p className="mt-1 text-xs text-cocoa-400">จดหรือแคปหน้านี้ไว้ เพื่อกลับมาเช็กสถานะได้ทุกเมื่อ</p>
       </div>
 
-      {/* status */}
       <div className="card mb-5 p-5">
         {cancelled ? (
           <p className="text-center font-cute text-lg font-semibold text-berry-700">ออเดอร์นี้ถูกยกเลิก — ทักร้านได้ที่ IG {data.shop_handle}</p>
@@ -137,7 +144,6 @@ export default function OrderPage({ params }: { params: Promise<{ code: string }
         )}
       </div>
 
-      {/* payment */}
       {needsPay && (
         <div className="card mb-5 overflow-hidden">
           <div className="bg-[#1c3d6e] px-5 py-3 text-center font-cute font-semibold text-white">โอนผ่านพร้อมเพย์ (PromptPay)</div>
@@ -167,7 +173,6 @@ export default function OrderPage({ params }: { params: Promise<{ code: string }
         </div>
       )}
 
-      {/* details */}
       <div className="card mb-5 p-5 text-sm">
         <h3 className="mb-3 font-cute text-lg font-semibold">รายการสั่งซื้อ</h3>
         <div className="divide-y divide-dashed divide-cream-300">
@@ -196,7 +201,7 @@ export default function OrderPage({ params }: { params: Promise<{ code: string }
         {o.note && <KV k="หมายเหตุ" v={o.note} />}
       </div>
 
-      <div className="text-center"><a href="/" className="btn-soft">← กลับหน้าร้าน</a></div>
+      <div className="text-center"><Link href="/" className="btn-soft">← กลับหน้าร้าน</Link></div>
     </Shell>
   );
 }
@@ -206,10 +211,10 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="bg-grid min-h-screen">
       <header className="border-b border-cream-300/70 bg-cream-100/95">
         <div className="mx-auto flex max-w-xl items-center gap-2.5 px-4 py-3">
-          <a href="/" className="flex items-center gap-2.5">
+          <Link href="/" className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 text-lg">🥣</span>
             <span className="font-cute text-lg font-bold text-cocoa-800">กรีกโยเกิร์ต</span>
-          </a>
+          </Link>
         </div>
       </header>
       <main className="mx-auto max-w-xl px-4 py-8">{children}</main>
