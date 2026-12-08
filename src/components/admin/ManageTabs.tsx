@@ -213,6 +213,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
           <F l="ประกาศหน้าร้าน" v={s.announcement} on={(v) => set("announcement", v)} />
           <div className="sm:col-span-2"><F l="ข้อความตอนร้านปิด" v={s.closed_message} on={(v) => set("closed_message", v)} /></div>
           <F l="จำนวนผลไม้ต่อถ้วย" v={s.fruits_per_cup} on={(v) => set("fruits_per_cup", v.replace(/\D/g, ""))} />
+          <F l="Google Maps API Key (ไม่บังคับ)" v={s.google_maps_key} on={(v) => set("google_maps_key", v.trim())} />
         </div>
       </div>
 
@@ -229,7 +230,8 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
         <h3 className="mb-1 font-cute text-lg font-semibold">พื้นที่จัดส่ง & หอพัก</h3>
         <p className="mb-3 text-xs text-cocoa-400">แตะแผนที่เพื่อเลือกจุด จากนั้นกดตั้งเป็นพิกัดร้าน หรือเพิ่มเป็นหอพักได้</p>
         <MapPicker center={center} value={pin} onChange={setPin} flyTo={fly}
-          circle={{ ...center, radiusKm: Number(s.radius_km) }} shopPin={center} markers={dorms} />
+          circle={{ ...center, radiusKm: Number(s.radius_km) }} shopPin={center} markers={dorms}
+          googleMapsKey={s.google_maps_key} />
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <button className="btn-soft btn-sm" disabled={!pin} onClick={() => { set("lat", String(pin!.lat.toFixed(6))); set("lng", String(pin!.lng.toFixed(6))); }}>ตั้งจุดที่ปักเป็นพิกัดร้าน</button>
           <div className="flex items-center gap-2"><label className="label !mb-0">รัศมีส่ง (กม.)</label><input className="field !w-24" value={s.radius_km} onChange={(e) => set("radius_km", e.target.value.replace(/[^\d.]/g, ""))} /><span className="text-xs text-cocoa-400">0 = ไม่จำกัด</span></div>

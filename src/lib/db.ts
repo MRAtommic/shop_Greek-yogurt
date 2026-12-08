@@ -92,6 +92,7 @@ export type Settings = {
   radius_km: string;
   dorms: string; // JSON Dorm[]
   fruits_per_cup: string;
+  google_maps_key: string;
 };
 
 export function getSettings(): Settings {
@@ -130,6 +131,7 @@ export function publicSettings(s: Settings = getSettings()) {
     radius_km: Number(s.radius_km),
     dorms: getDorms(s),
     fruits_per_cup: Number(s.fruits_per_cup) || 3,
+    google_maps_key: s.google_maps_key ?? "",
   };
 }
 
@@ -172,6 +174,7 @@ function seed(d: DatabaseSync) {
     lng: "100.5018",
     radius_km: "5",
     fruits_per_cup: "3",
+    google_maps_key: "",
     dorms: JSON.stringify([
       { name: "หอพักตัวอย่าง A", lat: 13.7571, lng: 100.5032 },
       { name: "หอพักตัวอย่าง B", lat: 13.7548, lng: 100.4995 },

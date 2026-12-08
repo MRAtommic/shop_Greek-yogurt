@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const EDITABLE = [
   "shop_name", "shop_handle", "shop_tagline", "announcement", "shop_open", "closed_message",
-  "promptpay_id", "promptpay_name", "lat", "lng", "radius_km", "dorms", "fruits_per_cup",
+  "promptpay_id", "promptpay_name", "lat", "lng", "radius_km", "dorms", "fruits_per_cup", "google_maps_key",
 ] as const;
 
 export async function GET() {

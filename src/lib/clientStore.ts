@@ -99,6 +99,7 @@ function createSeed(): StoreData {
     lng: "100.5018",
     radius_km: "5",
     fruits_per_cup: "3",
+    google_maps_key: "",
     dorms: JSON.stringify([
       { name: "หอพักตัวอย่าง A", lat: 13.7571, lng: 100.5032 },
       { name: "หอพักตัวอย่าง B", lat: 13.7548, lng: 100.4995 },
@@ -285,6 +286,7 @@ export async function staticRequest(
             radius_km: Number(settings.radius_km),
             dorms,
             fruits_per_cup: Number(settings.fruits_per_cup) || 3,
+            google_maps_key: settings.google_maps_key ?? "",
           },
           items,
           dates,

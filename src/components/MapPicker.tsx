@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { Crosshair, Search } from "lucide-react";
 
 export type LatLng = { lat: number; lng: number };
 
@@ -10,15 +11,15 @@ type Props = {
   center: LatLng;
   value: LatLng | null;
   onChange: (p: LatLng) => void;
-  /** circle drawn around the shop (delivery radius) */
   circle?: { lat: number; lng: number; radiusKm: number } | null;
-  /** change `n` to fly the map to a point (and move the pin when `setPin`) */
   flyTo?: { lat: number; lng: number; n: number; setPin?: boolean } | null;
   heightClass?: string;
   shopPin?: LatLng | null;
-  /** extra dorm markers (clickable) */
   markers?: { name: string; lat: number; lng: number }[];
+  googleMapsKey?: string;
 };
+
+type Hit = { label: string; lat: number; lng: number };
 
 const pinHtml = (color: string, kind: "drop" | "shop" = "drop") => `
 <div style="position:relative;width:32px;height:42px">
@@ -30,28 +31,270 @@ const pinHtml = (color: string, kind: "drop" | "shop" = "drop") => `
   </svg>
 </div>`;
 
-export default function MapPicker({ center, value, onChange, circle, flyTo, heightClass = "h-[260px] sm:h-[320px]", shopPin, markers }: Props) {
+const STREET_URL = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+const SAT_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type GWindow = Window & { google?: any; __ygGmapsPromise?: Promise<any> };
+
+function loadGoogleMaps(key: string) {
+  const w = window as GWindow;
+  if (w.google?.maps) return Promise.resolve(w.google);
+  if (!w.__ygGmapsPromise) {
+    w.__ygGmapsPromise = new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&language=th&region=TH`;
+      s.async = true;
+      s.onload = () => (w.google?.maps ? res(w.google) : rej(new Error("Google Maps unavailable")));
+      s.onerror = () => rej(new Error("Failed to load Google Maps"));
+      document.head.appendChild(s);
+    });
+  }
+  return w.__ygGmapsPromise;
+}
+
+export default function MapPicker(props: Props) {
+  const key = (props.googleMapsKey ?? "").trim();
+  const [gmapsReady, setGmapsReady] = useState(false);
+  const [gmapsFailed, setGmapsFailed] = useState(false);
+
+  useEffect(() => {
+    if (!key) { setGmapsReady(false); setGmapsFailed(false); return; }
+    let live = true;
+    loadGoogleMaps(key)
+      .then(() => { if (live) { setGmapsReady(true); setGmapsFailed(false); } })
+      .catch(() => { if (live) setGmapsFailed(true); });
+    return () => { live = false; };
+  }, [key]);
+
+  if (key && gmapsReady && !gmapsFailed) {
+    return <GoogleMapView {...props} />;
+  }
+  return <LeafletMapView {...props} />;
+}
+
+/* ==================== Google Maps View (when API Key is configured) ==================== */
+function GoogleMapView({
+  center,
+  value,
+  onChange,
+  circle,
+  flyTo,
+  heightClass = "h-[260px] sm:h-[320px]",
+  shopPin,
+  markers,
+}: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mapRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pinRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ringRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const extraRef = useRef<any[]>([]);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchErr, setSearchErr] = useState("");
+
+  useEffect(() => {
+    const g = (window as GWindow).google;
+    if (!el.current || !g?.maps || mapRef.current) return;
+    const m = new g.maps.Map(el.current, {
+      center,
+      zoom: 16,
+      mapTypeControl: true,
+      streetViewControl: false,
+      fullscreenControl: false,
+      gestureHandling: "greedy",
+    });
+
+    const place = (p: LatLng) => {
+      if (!pinRef.current) {
+        pinRef.current = new g.maps.Marker({ position: p, map: m, draggable: true });
+        pinRef.current.addListener("dragend", () => {
+          const ll = pinRef.current.getPosition();
+          onChangeRef.current({ lat: ll.lat(), lng: ll.lng() });
+        });
+      } else {
+        pinRef.current.setPosition(p);
+      }
+    };
+    m.__place = place;
+
+    m.addListener("click", (e: { latLng: { lat: () => number; lng: () => number } }) => {
+      const p = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+      place(p);
+      onChangeRef.current(p);
+    });
+    mapRef.current = m;
+    return () => {
+      pinRef.current?.setMap(null);
+      ringRef.current?.setMap(null);
+      extraRef.current.forEach((x) => x.setMap(null));
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (value && mapRef.current?.__place) mapRef.current.__place(value);
+  }, [value]);
+
+  useEffect(() => {
+    const g = (window as GWindow).google;
+    const m = mapRef.current;
+    if (!g?.maps || !m) return;
+    ringRef.current?.setMap(null);
+    if (circle && circle.radiusKm > 0) {
+      ringRef.current = new g.maps.Circle({
+        map: m,
+        center: { lat: circle.lat, lng: circle.lng },
+        radius: circle.radiusKm * 1000,
+        strokeColor: "#d99626",
+        strokeOpacity: 0.85,
+        strokeWeight: 2,
+        fillColor: "#ebb042",
+        fillOpacity: 0.08,
+        clickable: false,
+      });
+    }
+  }, [circle?.lat, circle?.lng, circle?.radiusKm]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const g = (window as GWindow).google;
+    const m = mapRef.current;
+    if (!g?.maps || !m) return;
+    extraRef.current.forEach((x) => x.setMap(null));
+    extraRef.current = [];
+    if (shopPin) {
+      extraRef.current.push(
+        new g.maps.Marker({
+          position: shopPin,
+          map: m,
+          title: "ร้าน",
+          icon: { path: g.maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#456f52", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 2 },
+        })
+      );
+    }
+    (markers ?? []).forEach((d) => {
+      const mk = new g.maps.Marker({ position: { lat: d.lat, lng: d.lng }, map: m, title: d.name, label: { text: d.name, fontSize: "11px" } });
+      mk.addListener("click", () => {
+        m.__place?.({ lat: d.lat, lng: d.lng });
+        onChangeRef.current({ lat: d.lat, lng: d.lng });
+      });
+      extraRef.current.push(mk);
+    });
+  }, [shopPin?.lat, shopPin?.lng, JSON.stringify(markers)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !flyTo) return;
+    m.panTo({ lat: flyTo.lat, lng: flyTo.lng });
+    if ((m.getZoom() ?? 0) < 17) m.setZoom(17);
+    if (flyTo.setPin) m.__place?.({ lat: flyTo.lat, lng: flyTo.lng });
+  }, [flyTo?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function searchPlace(e: React.FormEvent) {
+    e.preventDefault();
+    const g = (window as GWindow).google;
+    if (!q.trim() || !g?.maps) return;
+    setSearching(true);
+    setSearchErr("");
+    setHits([]);
+    const geo = new g.maps.Geocoder();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    geo.geocode({ address: q.trim(), region: "TH" }, (results: any[], status: string) => {
+      setSearching(false);
+      if (status === "OK" && results?.length) {
+        setHits(
+          results.slice(0, 5).map((r) => ({
+            label: r.formatted_address,
+            lat: r.geometry.location.lat(),
+            lng: r.geometry.location.lng(),
+          }))
+        );
+      } else {
+        setSearchErr("ไม่พบสถานที่นี้ ลองพิมพ์ชื่อหอหรือซอยใกล้เคียงนะคะ");
+      }
+    });
+  }
+
+  function pickHit(h: Hit) {
+    setHits([]);
+    setQ(h.label);
+    const p = { lat: h.lat, lng: h.lng };
+    mapRef.current?.panTo(p);
+    mapRef.current?.setZoom(17);
+    mapRef.current?.__place?.(p);
+    onChangeRef.current(p);
+  }
+
+  return (
+    <div className="space-y-2">
+      <SearchBar q={q} setQ={setQ} onSearch={searchPlace} searching={searching} hits={hits} err={searchErr} onPick={pickHit} />
+      <div className="relative">
+        <div ref={el} className={`w-full overflow-hidden rounded-2xl border border-cream-300 shadow-soft ${heightClass}`} />
+        <button
+          type="button"
+          onClick={() => {
+            const c = mapRef.current?.getCenter();
+            if (!c) return;
+            const p = { lat: c.lat(), lng: c.lng() };
+            mapRef.current?.__place?.(p);
+            onChangeRef.current(p);
+          }}
+          className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white/95 px-3 py-1.5 text-xs font-semibold text-cocoa-800 shadow-card hover:bg-white"
+        >
+          <Crosshair className="h-3.5 w-3.5 text-caramel-500" /> ปักหมุดตรงกลางจอ
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ==================== Free Leaflet Map View (Search + Street + Satellite) ==================== */
+function LeafletMapView({
+  center,
+  value,
+  onChange,
+  circle,
+  flyTo,
+  heightClass = "h-[260px] sm:h-[320px]",
+  shopPin,
+  markers,
+}: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
+  const tile = useRef<L.TileLayer | null>(null);
   const pin = useRef<L.Marker | null>(null);
   const ring = useRef<L.Circle | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
-  // init once
+  const [sat, setSat] = useState(false);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchErr, setSearchErr] = useState("");
+
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { center: [center.lat, center.lng], zoom: 16, zoomControl: true, attributionControl: true });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    tile.current = L.tileLayer(STREET_URL, {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      attribution: "&copy; OpenStreetMap &copy; CARTO",
     }).addTo(m);
 
     const place = (p: LatLng) => {
       if (!pin.current) {
         pin.current = L.marker([p.lat, p.lng], {
           draggable: true,
-          icon: L.divIcon({ className: "yg-pin", html: pinHtml("#c45d32"), iconSize: [34, 44], iconAnchor: [17, 43] }),
+          icon: L.divIcon({ className: "yg-pin", html: pinHtml("#c45d32"), iconSize: [32, 42], iconAnchor: [16, 41] }),
         }).addTo(m);
         pin.current.on("dragend", () => {
           const ll = pin.current!.getLatLng();
@@ -70,20 +313,30 @@ export default function MapPicker({ center, value, onChange, circle, flyTo, heig
     return () => {
       m.remove();
       map.current = null;
+      tile.current = null;
       pin.current = null;
       ring.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // sync pin with value
+  // swap street / satellite tiles
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    tile.current?.remove();
+    tile.current = L.tileLayer(sat ? SAT_URL : STREET_URL, {
+      maxZoom: 19,
+      attribution: sat ? "&copy; Esri" : "&copy; OpenStreetMap &copy; CARTO",
+    }).addTo(m);
+  }, [sat]);
+
   useEffect(() => {
     const m = map.current as (L.Map & { _place?: (p: LatLng) => void }) | null;
     if (!m || !value) return;
     m._place?.(value);
   }, [value]);
 
-  // radius circle
   useEffect(() => {
     const m = map.current;
     if (!m) return;
@@ -101,7 +354,6 @@ export default function MapPicker({ center, value, onChange, circle, flyTo, heig
     }
   }, [circle?.lat, circle?.lng, circle?.radiusKm]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // shop + dorm markers
   const layer = useRef<L.LayerGroup | null>(null);
   useEffect(() => {
     const m = map.current;
@@ -131,7 +383,6 @@ export default function MapPicker({ center, value, onChange, circle, flyTo, heig
     });
   }, [shopPin?.lat, shopPin?.lng, JSON.stringify(markers)]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // fly to
   useEffect(() => {
     const m = map.current as (L.Map & { _place?: (p: LatLng) => void }) | null;
     if (!m || !flyTo) return;
@@ -139,5 +390,118 @@ export default function MapPicker({ center, value, onChange, circle, flyTo, heig
     if (flyTo.setPin) m._place?.(flyTo);
   }, [flyTo?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={el} className={`w-full border border-cream-300 shadow-soft ${heightClass}`} />;
+  async function searchPlace(e: React.FormEvent) {
+    e.preventDefault();
+    if (!q.trim()) return;
+    setSearching(true);
+    setSearchErr("");
+    setHits([]);
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=th&accept-language=th&limit=5&q=${encodeURIComponent(q.trim())}`
+      );
+      const data = (await r.json()) as { display_name: string; lat: string; lon: string }[];
+      if (!data.length) setSearchErr("ไม่พบสถานที่นี้ ลองพิมพ์ชื่อถนน ซอย หรือมหาลัยใกล้เคียงนะคะ");
+      else setHits(data.map((d) => ({ label: d.display_name, lat: Number(d.lat), lng: Number(d.lon) })));
+    } catch {
+      setSearchErr("ค้นหาไม่สำเร็จ ลองเลื่อนแผนที่แล้วแตะปักหมุดได้เลยค่ะ");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function pickHit(h: Hit) {
+    setHits([]);
+    setQ(h.label);
+    const p = { lat: h.lat, lng: h.lng };
+    const m = map.current as (L.Map & { _place?: (p: LatLng) => void }) | null;
+    m?.flyTo([p.lat, p.lng], 17, { duration: 0.6 });
+    m?._place?.(p);
+    onChangeRef.current(p);
+  }
+
+  return (
+    <div className="space-y-2">
+      <SearchBar q={q} setQ={setQ} onSearch={searchPlace} searching={searching} hits={hits} err={searchErr} onPick={pickHit} />
+      <div className="relative">
+        <div ref={el} className={`w-full border border-cream-300 shadow-soft ${heightClass}`} />
+        <div className="absolute right-2.5 top-2.5 z-[400] flex overflow-hidden rounded-full border border-cream-300 bg-white/95 text-xs font-semibold shadow-card">
+          <button type="button" onClick={() => setSat(false)} className={`px-3 py-1.5 ${!sat ? "bg-cocoa-800 text-white" : "text-cocoa-600"}`}>
+            แผนที่
+          </button>
+          <button type="button" onClick={() => setSat(true)} className={`px-3 py-1.5 ${sat ? "bg-cocoa-800 text-white" : "text-cocoa-600"}`}>
+            ดาวเทียม
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const m = map.current as (L.Map & { _place?: (p: LatLng) => void }) | null;
+            if (!m) return;
+            const c = m.getCenter();
+            const p = { lat: c.lat, lng: c.lng };
+            m._place?.(p);
+            onChangeRef.current(p);
+          }}
+          className="absolute bottom-3 left-3 z-[400] inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white/95 px-3 py-1.5 text-xs font-semibold text-cocoa-800 shadow-card hover:bg-white"
+        >
+          <Crosshair className="h-3.5 w-3.5 text-caramel-500" /> ปักหมุดตรงกลางจอ
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SearchBar({
+  q,
+  setQ,
+  onSearch,
+  searching,
+  hits,
+  err,
+  onPick,
+}: {
+  q: string;
+  setQ: (v: string) => void;
+  onSearch: (e: React.FormEvent) => void;
+  searching: boolean;
+  hits: Hit[];
+  err: string;
+  onPick: (h: Hit) => void;
+}) {
+  return (
+    <div className="relative">
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cocoa-400" />
+          <input
+            type="text"
+            className="field !py-2 !pl-9 text-sm"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onSearch(e); } }}
+            placeholder="ค้นหาชื่อหอ ซอย มหาลัย หรือสถานที่…"
+          />
+        </div>
+        <button type="button" onClick={onSearch} disabled={!q.trim() || searching} className="btn-soft btn-sm shrink-0">
+          {searching ? "ค้นหา…" : "ค้นหา"}
+        </button>
+      </div>
+      {err && <p className="mt-1 text-xs text-cocoa-500">{err}</p>}
+      {hits.length > 0 && (
+        <div className="mt-1.5 max-h-48 overflow-y-auto rounded-2xl border border-cream-300 bg-white shadow-card">
+          {hits.map((h, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => onPick(h)}
+              className="block w-full border-b border-cream-200 px-3.5 py-2.5 text-left text-xs text-cocoa-700 last:border-0 hover:bg-cream-50"
+            >
+              {h.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

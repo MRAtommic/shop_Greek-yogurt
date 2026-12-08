@@ -38,7 +38,7 @@ type MenuData = {
   settings: {
     shop_name: string; shop_handle: string; shop_tagline: string; announcement: string;
     shop_open: boolean; closed_message: string; promptpay_name: string;
-    lat: number; lng: number; radius_km: number; dorms: Dorm[]; fruits_per_cup: number;
+    lat: number; lng: number; radius_km: number; dorms: Dorm[]; fruits_per_cup: number; google_maps_key?: string;
   };
   items: Item[];
   dates: { date: string; slots: { id: number; time: string; open: boolean }[] }[];
@@ -713,6 +713,7 @@ export default function Storefront() {
                   circle={shop ? { ...shop, radiusKm: s.radius_km } : null}
                   shopPin={shop}
                   markers={s.dorms}
+                  googleMapsKey={s.google_maps_key}
                 />
                 {geoMsg && <p className="mt-2 text-xs text-berry-700">{geoMsg}</p>}
                 <p className={`mt-2 text-xs ${outOfArea ? "font-semibold text-berry-700" : "text-cocoa-400"}`}>
