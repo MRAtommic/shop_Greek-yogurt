@@ -77,6 +77,7 @@ function Login({ onDone }: { onDone: () => void }) {
 function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boolean }) {
   const [tab, setTab] = useState<Tab>("queue");
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [historyOrders, setHistoryOrders] = useState<OrderRow[]>([]);
   const [offset, setOffset] = useState(0);
   const [shopOpen, setShopOpen] = useState(true);
   const [sound, setSound] = useState(true);
@@ -88,10 +89,14 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
   useEffect(() => { setSound(localStorage.getItem("yg_sound") !== "0"); }, []);
 
   const load = useCallback(async () => {
-    const r = await api<{ orders: OrderRow[]; now: number; shopOpen: boolean }>("/api/admin/orders?scope=active");
+    const [r, rh] = await Promise.all([
+      api<{ orders: OrderRow[]; now: number; shopOpen: boolean }>("/api/admin/orders?scope=active"),
+      api<{ orders: OrderRow[] }>("/api/admin/orders?scope=history"),
+    ]);
     if (r.status === 401) return location.reload();
     if (!r.ok) return;
     setOrders(r.data.orders);
+    if (rh.ok) setHistoryOrders(rh.data.orders);
     setOffset(r.data.now - Date.now());
     setShopOpen(r.data.shopOpen);
     const codes = new Set(r.data.orders.map((o) => o.code));
@@ -178,12 +183,12 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
             )}
           </div>
         )}
-        {tab === "queue" && <QueueTab orders={orders} serverOffset={offset} onChange={load} />}
+        {tab === "queue" && <QueueTab orders={orders} historyOrders={historyOrders} serverOffset={offset} onChange={load} />}
         {tab === "prep" && <PrepTab orders={orders} />}
         {tab === "slots" && <SlotsTab />}
         {tab === "menu" && <MenuTab />}
         {tab === "dash" && <DashboardTab onChange={load} />}
-        {tab === "history" && <HistoryTab />}
+        {tab === "history" && <HistoryTab onChange={load} />}
         {tab === "settings" && <SettingsTab onSaved={load} />}
       </main>
     </div>

@@ -93,12 +93,21 @@ function Rank({ t, rows, unit }: { t: string; rows: { name: string; count: numbe
   );
 }
 
-export function HistoryTab() {
+export function HistoryTab({ onChange }: { onChange?: () => void }) {
   const [orders, setOrders] = useState<OrderRow[]>([]);
-  useEffect(() => {
+  const [open, setOpen] = useState<string | null>(null);
+  const load = useCallback(() => {
     api<{ orders: OrderRow[] }>("/api/admin/orders?scope=history").then((r) => r.ok && setOrders(r.data.orders));
   }, []);
+  useEffect(() => { load(); }, [load]);
   void addDays;
+
+  async function restore(code: string) {
+    await api(`/api/admin/orders/${code}`, "PATCH", { status: "ready" });
+    load();
+    onChange?.();
+  }
+
   return (
     <div className="card overflow-hidden">
       {orders.length === 0 ? (
@@ -106,17 +115,30 @@ export function HistoryTab() {
       ) : (
         <div className="divide-y divide-cream-200">
           {orders.map((o) => (
-            <div key={o.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
-              <div>
-                <div className="font-semibold text-cocoa-800">{o.nickname} <span className="font-normal text-cocoa-400">· {o.code}</span></div>
-                <div className="text-xs text-cocoa-500">{thaiDate(o.slot_date)} {o.slot_time} น. · {o.dorm} · {cupCount(o.items)} ถ้วย</div>
+            <div key={o.code}>
+              <div onClick={() => setOpen(open === o.code ? null : o.code)} className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm hover:bg-cream-50">
+                <div>
+                  <div className="font-semibold text-cocoa-800">{o.nickname} <span className="font-normal text-cocoa-400">· {o.code}</span></div>
+                  <div className="text-xs text-cocoa-500">{thaiDate(o.slot_date)} {o.slot_time} น. · {o.dorm} · {cupCount(o.items)} ถ้วย</div>
+                </div>
+                <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+                  <span className="font-cute text-base font-bold text-cocoa-800">{money(o.total)}</span>
+                  <span className={`rounded-full border px-3 py-0.5 text-xs font-semibold ${o.status === "cancelled" ? "border-berry-100 bg-berry-50 text-berry-700" : "border-cream-300 bg-cream-50 text-cocoa-700"}`}>
+                    {STATUS_LABEL[o.status]}
+                  </span>
+                  {o.status === "delivered" && (
+                    <button onClick={() => restore(o.code)} className="btn-soft btn-sm">ย้อนกลับคิว</button>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="font-cute text-base font-bold text-cocoa-800">{money(o.total)}</span>
-                <span className={`rounded-full border px-3 py-0.5 text-xs font-semibold ${o.status === "cancelled" ? "border-berry-100 bg-berry-50 text-berry-700" : "border-cream-300 bg-cream-50 text-cocoa-700"}`}>
-                  {STATUS_LABEL[o.status]}
-                </span>
-              </div>
+              {open === o.code && (
+                <div className="border-t border-cream-200 bg-cream-50/70 px-5 py-3 text-sm text-cocoa-600">
+                  <div className="mb-1 text-xs text-cocoa-400">โทร {o.phone} · จุดนัดรับ: {o.spot}{o.note ? ` · หมายเหตุ: ${o.note}` : ""}</div>
+                  {o.items.map((c, i) => (
+                    <div key={i}>• {c.size} × {c.qty}: {c.fruits.join(", ")} · กราโนล่า {c.granola}{c.addons.map((a) => ` + ${a.name}${a.pick ? ` (${a.pick})` : ""}`).join("")}</div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
