@@ -552,7 +552,16 @@ export async function staticRequest(
           : st!.orders.filter((o) => ["delivered", "cancelled"].includes(o.status));
         orders.sort((a, z) => (a.slot_date + a.slot_time + a.created_at).localeCompare(z.slot_date + z.slot_time + z.created_at));
       }
-      return { ok: true, status: 200, data: { orders, now: Date.now(), shopOpen: settings.shop_open === "1" } };
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          orders,
+          now: Date.now(),
+          shopOpen: settings.shop_open === "1",
+          shop: { lat: Number(settings.lat) || 13.7563, lng: Number(settings.lng) || 100.5018 },
+        },
+      };
     }
 
     const adminOrd = /^\/api\/admin\/orders\/([^/]+)$/.exec(pathname);

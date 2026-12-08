@@ -31,8 +31,10 @@ const pinHtml = (color: string, kind: "drop" | "shop" = "drop") => `
   </svg>
 </div>`;
 
-const STREET_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const SAT_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const GOOGLE_STREET_URL = "https://mt{s}.google.com/vt/lyrs=m&hl=th&gl=th&x={x}&y={y}&z={z}";
+const GOOGLE_SAT_URL = "https://mt{s}.google.com/vt/lyrs=y&hl=th&gl=th&x={x}&y={y}&z={z}";
+const OSM_STREET_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ESRI_SAT_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type GWindow = Window & { google?: any; __ygGmapsPromise?: Promise<any>; gm_authFailure?: () => void };
@@ -98,6 +100,7 @@ function GoogleMapView({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
+  const [sat, setSat] = useState(false);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -110,7 +113,7 @@ function GoogleMapView({
     const m = new g.maps.Map(el.current, {
       center,
       zoom: 16,
-      mapTypeControl: true,
+      mapTypeControl: false,
       streetViewControl: false,
       fullscreenControl: false,
       gestureHandling: "greedy",
@@ -203,6 +206,10 @@ function GoogleMapView({
   }, [flyTo?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    mapRef.current?.setMapTypeId(sat ? "hybrid" : "roadmap");
+  }, [sat]);
+
+  useEffect(() => {
     const term = q.trim();
     if (skipNextAuto.current) { skipNextAuto.current = false; return; }
     if (term.length < 2) { setHits([]); setSearchErr(""); return; }
@@ -211,12 +218,32 @@ function GoogleMapView({
       .filter((d) => d.name.toLowerCase().includes(term.toLowerCase()))
       .slice(0, 3)
       .map((d) => ({ label: d.name, sub: "จุดแนะนำใกล้ร้าน", lat: d.lat, lng: d.lng, local: true }));
+    if (localHits.length) setHits(localHits);
 
     const t = setTimeout(() => {
       const g = (window as GWindow).google;
       if (!g?.maps) return;
+      const runGeoFallback = () => {
+        const geo = new g.maps.Geocoder();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        geo.geocode({ address: term, region: "TH" }, (results: any[], st: string) => {
+          setSearching(false);
+          if (st === "OK" && results?.length) {
+            const gHits: Hit[] = results.slice(0, 5).map((r) => ({
+              label: r.formatted_address,
+              lat: r.geometry.location.lat(),
+              lng: r.geometry.location.lng(),
+            }));
+            setHits([...localHits, ...gHits].slice(0, 6));
+            setSearchErr("");
+          } else {
+            setHits(localHits);
+          }
+        });
+      };
+
+      setSearching(true);
       if (g.maps.places?.AutocompleteService) {
-        setSearching(true);
         const svc = new g.maps.places.AutocompleteService();
         svc.getPlacePredictions(
           {
@@ -226,20 +253,22 @@ function GoogleMapView({
           },
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (preds: any[] | null, status: string) => {
-            setSearching(false);
             if (status === "OK" && preds?.length) {
+              setSearching(false);
               const gHits: Hit[] = preds.slice(0, 5).map((p) => ({
                 label: p.structured_formatting?.main_text || p.description,
                 sub: p.structured_formatting?.secondary_text || "",
                 placeId: p.place_id,
               }));
-              setHits([...localHits, ...gHits]);
+              setHits([...localHits, ...gHits].slice(0, 6));
               setSearchErr("");
             } else {
-              setHits(localHits);
+              runGeoFallback();
             }
           }
         );
+      } else {
+        runGeoFallback();
       }
     }, 260);
     return () => clearTimeout(t);
@@ -307,6 +336,14 @@ function GoogleMapView({
       <SearchBar q={q} setQ={setQ} onSearch={searchPlace} searching={searching} hits={hits} err={searchErr} onPick={pickHit} />
       <div className="relative">
         <div ref={el} className={`w-full overflow-hidden rounded-2xl border border-cream-300 shadow-soft ${heightClass}`} />
+        <div className="absolute right-2.5 top-2.5 z-10 flex overflow-hidden rounded-full border border-cream-300 bg-white/95 text-xs font-semibold shadow-card">
+          <button type="button" onClick={() => setSat(false)} className={`px-3 py-1.5 ${!sat ? "bg-cocoa-800 text-white" : "text-cocoa-600"}`}>
+            แผนที่
+          </button>
+          <button type="button" onClick={() => setSat(true)} className={`px-3 py-1.5 ${sat ? "bg-cocoa-800 text-white" : "text-cocoa-600"}`}>
+            ดาวเทียม
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => {
@@ -318,14 +355,14 @@ function GoogleMapView({
           }}
           className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white/95 px-3 py-1.5 text-xs font-semibold text-cocoa-800 shadow-card hover:bg-white"
         >
-          <Crosshair className="h-3.5 w-3.5 text-caramel-500" /> ปักหมุดตรงกลางจอ
+          <Crosshair className="h-3.5 w-3.5 text-[#EA4335]" /> ปักหมุดตรงกลางจอ
         </button>
       </div>
     </div>
   );
 }
 
-/* ==================== Free Leaflet Map View (Search + Street + Satellite) ==================== */
+/* ==================== Google Maps Tile View (Zero-key default + Search + Satellite) ==================== */
 function LeafletMapView({
   center,
   value,
@@ -345,6 +382,8 @@ function LeafletMapView({
   onChangeRef.current = onChange;
 
   const [sat, setSat] = useState(false);
+  const [useFallbackTiles, setUseFallbackTiles] = useState(false);
+  const tileErrCount = useRef(0);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -354,16 +393,22 @@ function LeafletMapView({
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { center: [center.lat, center.lng], zoom: 16, zoomControl: true, attributionControl: true });
-    tile.current = L.tileLayer(STREET_URL, {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m);
+    const tl = L.tileLayer(GOOGLE_STREET_URL, {
+      subdomains: ["0", "1", "2", "3"],
+      maxZoom: 21,
+      attribution: "Google Maps",
+    });
+    tl.on("tileerror", () => {
+      tileErrCount.current += 1;
+      if (tileErrCount.current >= 4) setUseFallbackTiles(true);
+    });
+    tile.current = tl.addTo(m);
 
     const place = (p: LatLng) => {
       if (!pin.current) {
         pin.current = L.marker([p.lat, p.lng], {
           draggable: true,
-          icon: L.divIcon({ className: "yg-pin", html: pinHtml("#c45d32"), iconSize: [32, 42], iconAnchor: [16, 41] }),
+          icon: L.divIcon({ className: "yg-pin", html: pinHtml("#EA4335"), iconSize: [32, 42], iconAnchor: [16, 41] }),
         }).addTo(m);
         pin.current.on("dragend", () => {
           const ll = pin.current!.getLatLng();
@@ -389,16 +434,29 @@ function LeafletMapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // swap street / satellite tiles
+  // swap street / satellite Google Maps tiles (with OSM fallback if blocked)
   useEffect(() => {
     const m = map.current;
     if (!m) return;
     tile.current?.remove();
-    tile.current = L.tileLayer(sat ? SAT_URL : STREET_URL, {
-      maxZoom: 19,
-      attribution: sat ? "&copy; Esri" : "&copy; OpenStreetMap",
-    }).addTo(m);
-  }, [sat]);
+    const url = useFallbackTiles
+      ? (sat ? ESRI_SAT_URL : OSM_STREET_URL)
+      : (sat ? GOOGLE_SAT_URL : GOOGLE_STREET_URL);
+    const tl = L.tileLayer(url, {
+      ...(useFallbackTiles ? {} : { subdomains: ["0", "1", "2", "3"] }),
+      maxZoom: useFallbackTiles ? 19 : 21,
+      attribution: useFallbackTiles
+        ? (sat ? "&copy; Esri" : "&copy; OpenStreetMap")
+        : "Google Maps",
+    });
+    if (!useFallbackTiles) {
+      tl.on("tileerror", () => {
+        tileErrCount.current += 1;
+        if (tileErrCount.current >= 4) setUseFallbackTiles(true);
+      });
+    }
+    tile.current = tl.addTo(m);
+  }, [sat, useFallbackTiles]);
 
   useEffect(() => {
     const m = map.current as (L.Map & { _place?: (p: LatLng) => void }) | null;
@@ -505,22 +563,34 @@ function LeafletMapView({
         if ((err as { name?: string })?.name === "AbortError") return;
       }
 
-      if (!remoteHits.length) {
+      if (remoteHits.length < 3) {
         const vb = `${center.lng - 0.35},${center.lat - 0.35},${center.lng + 0.35},${center.lat + 0.35}`;
         const r = await fetch(
           `https://nominatim.openstreetmap.org/search?format=json&countrycodes=th&accept-language=th&viewbox=${vb}&limit=5&q=${encodeURIComponent(term)}`,
           { signal }
         );
-        const data = (await r.json()) as { display_name: string; lat: string; lon: string }[];
-        remoteHits = data.map((d) => {
-          const parts = d.display_name.split(",").map((s) => s.trim());
-          return {
-            label: parts[0] || d.display_name,
-            sub: parts.slice(1, 4).join(", ") || undefined,
-            lat: Number(d.lat),
-            lng: Number(d.lon),
-          };
-        });
+        if (r.ok) {
+          const data = (await r.json()) as { display_name: string; lat: string; lon: string }[];
+          const nomHits: Hit[] = data.map((d) => {
+            const parts = d.display_name.split(",").map((s) => s.trim());
+            return {
+              label: parts[0] || d.display_name,
+              sub: parts.slice(1, 4).join(", ") || undefined,
+              lat: Number(d.lat),
+              lng: Number(d.lon),
+            };
+          });
+          // Put Nominatim Thai hits alongside Photon while deduplicating matching names/positions
+          for (const nh of nomHits) {
+            const dupHit = remoteHits.some(
+              (rh) =>
+                rh.label === nh.label ||
+                (rh.lat != null && rh.lng != null && nh.lat != null && nh.lng != null &&
+                  Math.abs(rh.lat - nh.lat) < 0.0005 && Math.abs(rh.lng - nh.lng) < 0.0005)
+            );
+            if (!dupHit) remoteHits.push(nh);
+          }
+        }
       }
 
       const combined = [...localHits, ...remoteHits].slice(0, 6);
@@ -591,7 +661,7 @@ function LeafletMapView({
           }}
           className="absolute bottom-3 left-3 z-[400] inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white/95 px-3 py-1.5 text-xs font-semibold text-cocoa-800 shadow-card hover:bg-white"
         >
-          <Crosshair className="h-3.5 w-3.5 text-caramel-500" /> ปักหมุดตรงกลางจอ
+          <Crosshair className="h-3.5 w-3.5 text-[#EA4335]" /> ปักหมุดตรงกลางจอ
         </button>
       </div>
     </div>

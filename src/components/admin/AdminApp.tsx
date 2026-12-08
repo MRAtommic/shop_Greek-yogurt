@@ -76,6 +76,7 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
   const [historyOrders, setHistoryOrders] = useState<OrderRow[]>([]);
   const [offset, setOffset] = useState(0);
   const [shopOpen, setShopOpen] = useState(true);
+  const [shopPin, setShopPin] = useState<{ lat: number; lng: number }>({ lat: 13.7563, lng: 100.5018 });
   const [sound, setSound] = useState(true);
   const [toast, setToast] = useState("");
   const known = useRef<Set<string> | null>(null);
@@ -86,7 +87,7 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
 
   const load = useCallback(async () => {
     const [r, rh] = await Promise.all([
-      api<{ orders: OrderRow[]; now: number; shopOpen: boolean }>("/api/admin/orders?scope=active"),
+      api<{ orders: OrderRow[]; now: number; shopOpen: boolean; shop?: { lat: number; lng: number } }>("/api/admin/orders?scope=active"),
       api<{ orders: OrderRow[] }>("/api/admin/orders?scope=history"),
     ]);
     if (r.status === 401) return location.reload();
@@ -95,6 +96,7 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
     if (rh.ok) setHistoryOrders(rh.data.orders);
     setOffset(r.data.now - Date.now());
     setShopOpen(r.data.shopOpen);
+    if (r.data.shop) setShopPin(r.data.shop);
     const codes = new Set(r.data.orders.map((o) => o.code));
     if (known.current) {
       const fresh = r.data.orders.filter((o) => !known.current!.has(o.code));
@@ -185,7 +187,7 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
             )}
           </div>
         )}
-        {tab === "queue" && <QueueTab orders={orders} historyOrders={historyOrders} serverOffset={offset} onChange={load} />}
+        {tab === "queue" && <QueueTab orders={orders} historyOrders={historyOrders} serverOffset={offset} shopPin={shopPin} onChange={load} />}
         {tab === "slots" && <SlotsTab />}
         {tab === "menu" && <MenuTab />}
         {tab === "dash" && <DashboardTab onChange={load} />}

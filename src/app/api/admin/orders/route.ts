@@ -21,9 +21,11 @@ export async function GET(req: Request) {
       since
     );
   }
+  const s = getSettings();
   return NextResponse.json({
     orders,
     now: Date.now(),
-    shopOpen: getSettings().shop_open === "1",
+    shopOpen: s.shop_open === "1",
+    shop: { lat: Number(s.lat) || 13.7563, lng: Number(s.lng) || 100.5018 },
   });
 }

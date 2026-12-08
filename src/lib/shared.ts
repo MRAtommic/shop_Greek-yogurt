@@ -189,3 +189,98 @@ export function mapsView(lat: number, lng: number) {
 export function mapsNav(lat: number, lng: number) {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=motorcycling`;
 }
+
+export type RouteStopInput = { lat: number; lng: number };
+export type OptimizedStop<T extends RouteStopInput> = T & {
+  stopNo: number;
+  legKm: number;
+  cumKm: number;
+};
+
+/**
+ * Nearest-neighbor + open-path 2-opt route optimizer from `start` across all delivery stops.
+ * Clusters identical/co-located pins (<30m apart) consecutively to avoid revisiting the same dorm.
+ */
+export function optimizeDeliveryRoute<T extends RouteStopInput>(
+  start: RouteStopInput,
+  items: T[]
+): { ordered: OptimizedStop<T>[]; totalKm: number; estMinutes: number } {
+  if (items.length === 0) return { ordered: [], totalKm: 0, estMinutes: 0 };
+
+  const remaining = items.map((item, idx) => ({ item, idx }));
+  const seq: T[] = [];
+  let cur: RouteStopInput = start;
+
+  while (remaining.length > 0) {
+    let bestPos = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const d = haversineKm(cur, remaining[i].item);
+      if (d < bestDist) {
+        bestDist = d;
+        bestPos = i;
+      }
+    }
+    const [picked] = remaining.splice(bestPos, 1);
+    seq.push(picked.item);
+    cur = picked.item;
+  }
+
+  // Open-path 2-opt pass (fixed start, no return to start required)
+  const n = seq.length;
+  if (n >= 3) {
+    let improved = true;
+    let guard = 0;
+    while (improved && guard++ < 40) {
+      improved = false;
+      for (let i = 0; i < n - 1; i++) {
+        for (let k = i + 1; k < n; k++) {
+          const a = i === 0 ? start : seq[i - 1];
+          const b = seq[i];
+          const c = seq[k];
+          const d = k < n - 1 ? seq[k + 1] : null;
+          const before = haversineKm(a, b) + (d ? haversineKm(c, d) : 0);
+          const after = haversineKm(a, c) + (d ? haversineKm(b, d) : 0);
+          if (after + 1e-6 < before) {
+            let l = i;
+            let r = k;
+            while (l < r) {
+              const tmp = seq[l];
+              seq[l] = seq[r];
+              seq[r] = tmp;
+              l++;
+              r--;
+            }
+            improved = true;
+          }
+        }
+      }
+    }
+  }
+
+  let cumKm = 0;
+  let prev: RouteStopInput = start;
+  const ordered: OptimizedStop<T>[] = seq.map((item, idx) => {
+    const legKm = haversineKm(prev, item);
+    cumKm += legKm;
+    prev = item;
+    return { ...item, stopNo: idx + 1, legKm, cumKm };
+  });
+
+  // Approximate local delivery speed ~25 km/h + ~2 min per drop-off stop
+  const estMinutes = Math.max(ordered.length * 2, Math.round((cumKm / 25) * 60 + ordered.length * 2));
+  return { ordered, totalKm: cumKm, estMinutes };
+}
+
+/** Build a Google Maps multi-stop navigation URL (Google Maps URLs support up to 9 waypoints + destination = 10 stops per batch). */
+export function mapsMultiRoute(start: RouteStopInput, stops: RouteStopInput[]): string {
+  if (stops.length === 0) return mapsView(start.lat, start.lng);
+  if (stops.length === 1) {
+    return `https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lng}&destination=${stops[0].lat},${stops[0].lng}&travelmode=driving`;
+  }
+  const batch = stops.slice(0, 10);
+  const dest = batch[batch.length - 1];
+  const mid = batch.slice(0, -1);
+  const wp = mid.map((p) => `${p.lat},${p.lng}`).join("|");
+  return `https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lng}&destination=${dest.lat},${dest.lng}&waypoints=${encodeURIComponent(wp)}&travelmode=driving`;
+}

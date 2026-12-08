@@ -1,26 +1,35 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Instagram, MapPin, Navigation, Phone, Printer, Receipt, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, ExternalLink, Instagram, LocateFixed, MapPin, Navigation, Phone, Printer, Receipt, RotateCcw, Route } from "lucide-react";
 import {
   countdownText,
   cupCount,
   igUrl,
+  mapsMultiRoute,
   mapsNav,
   mapsView,
   money,
+  optimizeDeliveryRoute,
   slotMs,
   STATUS_LABEL,
   thaiDate,
   urgencyOf,
   URGENCY_LABEL,
   bkk,
+  type OptimizedStop,
   type OrderRow,
   type OrderStatus,
   type Urgency,
 } from "@/lib/shared";
 import { api } from "./api";
 import { resolveSlipSrc } from "@/lib/clientApi";
+
+const RouteMap = dynamic(() => import("@/components/RouteMap"), {
+  ssr: false,
+  loading: () => <div className="h-[240px] animate-pulse rounded-2xl bg-cream-200 sm:h-[280px]" />,
+});
 
 const STATUS_DOT: Record<OrderStatus, string> = {
   awaiting_payment: "bg-cocoa-400/60",
@@ -77,11 +86,13 @@ export default function QueueTab({
   orders,
   historyOrders,
   serverOffset,
+  shopPin,
   onChange,
 }: {
   orders: OrderRow[];
   historyOrders: OrderRow[];
   serverOffset: number;
+  shopPin?: { lat: number; lng: number };
   onChange: () => void;
 }) {
   const [view, setView] = useState<"active" | "delivered" | "cancelled">("active");
@@ -90,6 +101,35 @@ export default function QueueTab({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
   const [undo, setUndo] = useState<{ code: string; nickname: string; prev: OrderStatus } | null>(null);
+  const [routeSlotOpen, setRouteSlotOpen] = useState<number | null>(null);
+  const [sortByRoute, setSortByRoute] = useState(false);
+  const [riderOrigin, setRiderOrigin] = useState<{ lat: number; lng: number } | null>(null);
+  const [gpsBusy, setGpsBusy] = useState(false);
+  const [gpsErr, setGpsErr] = useState("");
+  const [focusedCode, setFocusedCode] = useState<string | null>(null);
+
+  const defaultShop = useMemo(() => shopPin ?? { lat: 13.7563, lng: 100.5018 }, [shopPin]);
+  const routeStart = riderOrigin ?? defaultShop;
+
+  function useRiderGps() {
+    if (!navigator.geolocation) {
+      setGpsErr("อุปกรณ์นี้ไม่รองรับ GPS");
+      return;
+    }
+    setGpsBusy(true);
+    setGpsErr("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsBusy(false);
+        setRiderOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => {
+        setGpsBusy(false);
+        setGpsErr("เข้าถึงตำแหน่งไม่ได้ (อนุญาตสิทธิ์ GPS หรือใช้เริ่มจากร้านแทน)");
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
 
   useEffect(() => {
     const t = setInterval(() => setTick((x) => x + 1), 15000);
@@ -165,13 +205,25 @@ export default function QueueTab({
             ยกเลิก ({cancelledList.length})
           </button>
         </div>
-        <p className="text-sm text-cocoa-400">
-          {view === "active"
-            ? "เรียงตามรอบส่งที่ใกล้ถึงที่สุดขึ้นก่อน · กดที่แถวเพื่อดูรายละเอียด"
-            : view === "delivered"
-              ? "รายการที่กดส่งสำเร็จแล้ว (14 วันล่าสุด) — กดดูรายละเอียดหรือย้อนกลับคิวได้"
-              : "รายการที่ถูกยกเลิก (14 วันล่าสุด)"}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {view === "active" && orders.some((o) => o.status !== "awaiting_payment" && o.lat != null && o.lng != null) && (
+            <button
+              type="button"
+              onClick={() => setSortByRoute((v) => !v)}
+              className={`btn-soft btn-sm ${sortByRoute ? "!border-caramel-500 !bg-caramel-50 !text-caramel-700" : ""}`}
+            >
+              <Route className="h-3.5 w-3.5" />
+              {sortByRoute ? "กำลังเรียงตามจุดส่ง 1→2→3" : "เรียงคิวตามเส้นทางส่ง"}
+            </button>
+          )}
+          <p className="text-sm text-cocoa-400">
+            {view === "active"
+              ? "กด \"เส้นทางส่ง\" ในแต่ละรอบเพื่อดูว่าต้องส่งตรงไหนก่อน"
+              : view === "delivered"
+                ? "รายการที่กดส่งสำเร็จแล้ว (14 วันล่าสุด) — กดดูรายละเอียดหรือย้อนกลับคิวได้"
+                : "รายการที่ถูกยกเลิก (14 วันล่าสุด)"}
+          </p>
+        </div>
       </div>
 
       {/* Instant Undo Bar when seller taps "ส่งแล้ว" */}
@@ -241,6 +293,23 @@ export default function QueueTab({
             const isUrgent = urg === "critical" || urg === "overdue";
             const cups = g.orders.filter((o) => o.status !== "awaiting_payment").reduce((s, o) => s + cupCount(o.items), 0);
 
+            const routable = g.orders.filter((o) => o.status !== "awaiting_payment" && o.lat != null && o.lng != null);
+            const missingPinCount = g.orders.filter((o) => o.status !== "awaiting_payment" && (o.lat == null || o.lng == null)).length;
+            const routePlan = optimizeDeliveryRoute(
+              routeStart,
+              routable.map((o) => ({ order: o, lat: o.lat!, lng: o.lng! }))
+            );
+            const stopByCode = new Map(routePlan.ordered.map((s) => [s.order.code, s]));
+            const isRouteOpen = routeSlotOpen === g.slotId;
+            const displayOrders = sortByRoute
+              ? [...g.orders].sort((a, b) => {
+                  const sa = stopByCode.get(a.code)?.stopNo ?? 9999;
+                  const sb = stopByCode.get(b.code)?.stopNo ?? 9999;
+                  if (sa !== sb) return sa - sb;
+                  return a.created_at.localeCompare(b.created_at);
+                })
+              : g.orders;
+
             return (
               <section key={g.slotId} className="card overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cream-300/80 bg-cream-50 px-5 py-4 sm:px-6">
@@ -251,7 +320,21 @@ export default function QueueTab({
                       <div>{g.orders.length} ออเดอร์ · {cups} ถ้วย</div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {routePlan.ordered.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => { setRouteSlotOpen(isRouteOpen ? null : g.slotId); setFocusedCode(null); }}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                          isRouteOpen
+                            ? "bg-cocoa-800 text-white shadow-soft"
+                            : "border border-caramel-400/70 bg-white text-caramel-700 hover:bg-caramel-50"
+                        }`}
+                      >
+                        <Route className="h-3.5 w-3.5" />
+                        <span>เส้นทางส่ง ({routePlan.ordered.length} จุด · {routePlan.totalKm.toFixed(1)} กม.)</span>
+                      </button>
+                    )}
                     <span className={`text-base font-semibold ${isUrgent ? "text-berry-600" : "text-cocoa-500"}`}>
                       {countdownText(minutes)}
                     </span>
@@ -263,17 +346,155 @@ export default function QueueTab({
                   </div>
                 </div>
 
+                {isRouteOpen && routePlan.ordered.length > 0 && (
+                  <div className="border-b border-cream-200 bg-cream-50/70 p-4 sm:p-5">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+                      <div>
+                        <h4 className="font-cute text-base font-bold text-cocoa-800">
+                          เส้นทางส่งรอบ {g.time} น. · รวม ~{routePlan.totalKm.toFixed(1)} กม. (ประมาณ {routePlan.estMinutes} นาที)
+                        </h4>
+                        <p className="text-xs text-cocoa-500">
+                          คำนวณจาก{riderOrigin ? "ตำแหน่ง GPS ปัจจุบันของคุณ" : "พิกัดร้าน"} ไปจุดใกล้ที่สุดก่อนอัตโนมัติ
+                          {missingPinCount > 0 ? ` · มี ${missingPinCount} ออเดอร์ยังไม่มีพิกัดหมุด` : ""}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex overflow-hidden rounded-full border border-cream-300 bg-white text-xs font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => { setRiderOrigin(null); setGpsErr(""); }}
+                            className={`px-3 py-1.5 ${!riderOrigin ? "bg-cocoa-800 text-white" : "text-cocoa-600 hover:bg-cream-50"}`}
+                          >
+                            เริ่มจากร้าน
+                          </button>
+                          <button
+                            type="button"
+                            disabled={gpsBusy}
+                            onClick={useRiderGps}
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 ${riderOrigin ? "bg-cocoa-800 text-white" : "text-cocoa-600 hover:bg-cream-50"}`}
+                          >
+                            <LocateFixed className="h-3.5 w-3.5" />
+                            {gpsBusy ? "กำลังหาตำแหน่ง…" : "ตำแหน่งฉันตอนนี้"}
+                          </button>
+                        </div>
+                        <a
+                          href={mapsMultiRoute(routeStart, routePlan.ordered)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn-primary btn-sm"
+                        >
+                          <Navigation className="h-3.5 w-3.5" /> เปิดนำทางทุกจุดใน Google Maps
+                          <ExternalLink className="h-3 w-3 opacity-80" />
+                        </a>
+                        {routePlan.ordered.length > 10 && (
+                          <a
+                            href={mapsMultiRoute(routePlan.ordered[9], routePlan.ordered.slice(10))}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-soft btn-sm"
+                          >
+                            รอบที่ 2 (จุด 11–{routePlan.ordered.length})
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    {gpsErr && <p className="mb-3 text-xs font-medium text-berry-700">{gpsErr}</p>}
+
+                    <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+                      <RouteMap
+                        start={{ ...routeStart, label: riderOrigin ? "ตำแหน่งฉัน" : "ร้าน" }}
+                        stops={routePlan.ordered.map((s) => ({
+                          stopNo: s.stopNo,
+                          code: s.order.code,
+                          label: s.order.nickname,
+                          sub: `${s.order.dorm} · ${s.order.spot}`,
+                          lat: s.lat,
+                          lng: s.lng,
+                        }))}
+                        focusedCode={focusedCode}
+                        onSelectStop={(c) => setFocusedCode(c)}
+                      />
+
+                      <ol className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
+                        {routePlan.ordered.map((s) => {
+                          const o = s.order;
+                          const selected = focusedCode === o.code;
+                          const distText = s.legKm < 0.1 ? `${Math.round(s.legKm * 1000)} ม.` : `${s.legKm.toFixed(2)} กม.`;
+                          return (
+                            <li
+                              key={o.code}
+                              onClick={() => setFocusedCode(o.code)}
+                              className={`flex cursor-pointer items-center justify-between gap-2.5 rounded-2xl border p-3 transition ${
+                                selected
+                                  ? "border-caramel-500 bg-white shadow-soft"
+                                  : "border-cream-300/80 bg-white/90 hover:border-caramel-300"
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                <span
+                                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-cute text-xs font-bold text-white ${
+                                    s.stopNo === 1 ? "bg-caramel-500" : "bg-cocoa-800"
+                                  }`}
+                                >
+                                  {s.stopNo}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="truncate font-cute text-sm font-bold text-cocoa-800">{o.nickname}</span>
+                                    {s.stopNo === 1 && (
+                                      <span className="rounded-full bg-caramel-50 px-2 py-0.5 text-[10px] font-bold text-caramel-700">
+                                        ไปส่งก่อน
+                                      </span>
+                                    )}
+                                    <span className="text-xs text-cocoa-400">· {cupCount(o.items)} ถ้วย</span>
+                                  </div>
+                                  <div className="truncate text-xs text-cocoa-600">{o.dorm} · {o.spot}</div>
+                                  <div className="text-[11px] text-cocoa-400">
+                                    {s.stopNo === 1 ? `จากจุดเริ่ม ${distText}` : `ถัดจากจุดที่ ${s.stopNo - 1} อีก ${distText}`} · {STATUS_LABEL[o.status]}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                <a
+                                  href={mapsNav(s.lat, s.lng)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn-soft !px-2.5 !py-1.5 !text-xs"
+                                  title="นำทางจุดนี้"
+                                >
+                                  <Navigation className="h-3.5 w-3.5" />
+                                </a>
+                                <button
+                                  type="button"
+                                  disabled={busy === o.code}
+                                  onClick={() => setStatus(o, "delivered")}
+                                  className="btn-sage !px-2.5 !py-1.5 !text-xs"
+                                >
+                                  ส่งแล้ว
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  </div>
+                )}
+
                 <div className="divide-y divide-cream-200">
-                  {g.orders.map((o) => {
+                  {displayOrders.map((o) => {
                     const paid = o.status !== "awaiting_payment";
                     if (paid) rank += 1;
                     const isOpen = expanded === o.code;
                     const sum = shortSummary(o);
+                    const stopInfo = stopByCode.get(o.code);
                     return (
                       <OrderRowCard
                         key={o.code}
                         o={o}
                         rank={paid ? rank : null}
+                        routeStop={stopInfo}
                         sum={sum}
                         today={today}
                         isOpen={isOpen}
@@ -317,6 +538,7 @@ export default function QueueTab({
 function OrderRowCard({
   o,
   rank,
+  routeStop,
   sum,
   today,
   isOpen,
@@ -328,6 +550,7 @@ function OrderRowCard({
 }: {
   o: OrderRow;
   rank?: number | null;
+  routeStop?: OptimizedStop<{ order: OrderRow; lat: number; lng: number }>;
   sum: { totalCups: number; sizes: string; hasAddon: boolean };
   today: string;
   isOpen: boolean;
@@ -365,6 +588,11 @@ function OrderRowCard({
               <span className="font-cute text-lg font-bold text-cocoa-800">{o.nickname}</span>
               <span className="text-sm text-cocoa-400">{o.code}</span>
               <span className="text-sm font-medium text-cocoa-600">{o.dorm}</span>
+              {!historyMode && routeStop && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-caramel-200 bg-caramel-50 px-2.5 py-0.5 text-xs font-bold text-caramel-700">
+                  ส่งจุดที่ {routeStop.stopNo} · {routeStop.legKm < 0.1 ? `${Math.round(routeStop.legKm * 1000)} ม.` : `${routeStop.legKm.toFixed(1)} กม.`}
+                </span>
+              )}
               {historyMode && (
                 <span className="text-xs text-cocoa-400">รอบ {thaiDate(o.slot_date, today)} {o.slot_time} น.</span>
               )}
