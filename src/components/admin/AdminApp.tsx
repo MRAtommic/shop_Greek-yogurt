@@ -7,7 +7,6 @@ import {
   ClipboardList,
   Clock,
   ExternalLink,
-  History,
   LogOut,
   Package,
   Settings,
@@ -20,10 +19,10 @@ import { CLOUD_SYNCED } from "@/lib/clientApi";
 import { api, beep } from "./api";
 import QueueTab from "./QueueTab";
 import PrepTab from "./PrepTab";
-import DashboardTab, { HistoryTab } from "./DashboardTab";
+import DashboardTab from "./DashboardTab";
 import { MenuTab, SettingsTab, SlotsTab } from "./ManageTabs";
 
-type Tab = "queue" | "prep" | "slots" | "menu" | "dash" | "history" | "settings";
+type Tab = "queue" | "prep" | "slots" | "menu" | "dash" | "settings";
 
 const TABS: { id: Tab; label: string; Icon: typeof ClipboardList }[] = [
   { id: "queue", label: "คิวออเดอร์", Icon: ClipboardList },
@@ -31,7 +30,6 @@ const TABS: { id: Tab; label: string; Icon: typeof ClipboardList }[] = [
   { id: "slots", label: "รอบจัดส่ง", Icon: Clock },
   { id: "menu", label: "เมนู & ของหมด", Icon: UtensilsCrossed },
   { id: "dash", label: "สรุปยอดขาย", Icon: BarChart3 },
-  { id: "history", label: "ประวัติ", Icon: History },
   { id: "settings", label: "ตั้งค่า", Icon: Settings },
 ];
 
@@ -188,7 +186,6 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
         {tab === "slots" && <SlotsTab />}
         {tab === "menu" && <MenuTab />}
         {tab === "dash" && <DashboardTab onChange={load} />}
-        {tab === "history" && <HistoryTab onChange={load} />}
         {tab === "settings" && <SettingsTab onSaved={load} />}
       </main>
     </div>

@@ -37,7 +37,7 @@ import type { LatLng } from "@/components/MapPicker";
 
 const MapPicker = dynamic(() => import("@/components/MapPicker"), {
   ssr: false,
-  loading: () => <div className="h-[240px] sm:h-[280px] animate-pulse rounded-2xl bg-cream-200" />,
+  loading: () => <div className="h-[230px] sm:h-[260px] animate-pulse rounded-2xl bg-cream-200" />,
 });
 
 type MenuData = {
@@ -197,6 +197,7 @@ export default function Storefront() {
   const builderUnit = sizeId
     ? unitPrice({ sizeId, addons: Object.keys(addonOn).map((id) => ({ id: Number(id) })) })
     : 0;
+  const builderReady = !!(sizeId && picked === need && granolaId);
   const cartTotal = cart.reduce((s, c) => s + unitPrice(c) * c.qty, 0);
   const cartCups = cart.reduce((s, c) => s + c.qty, 0);
 
@@ -665,12 +666,20 @@ export default function Storefront() {
                 {builderMsg && <p className="rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{builderMsg}</p>}
                 {addedToast && <p className="rounded-xl bg-sage-50 px-3 py-2 text-xs font-medium text-sage-700">เพิ่มถ้วยลงตะกร้าแล้ว</p>}
                 <div className="space-y-2 pt-1">
-                  <button onClick={() => addToCart(true)} disabled={closed} className="btn-primary w-full !py-3">
-                    สั่งถ้วยนี้ & กรอกที่อยู่ <ArrowRight className="h-4 w-4" />
-                  </button>
-                  <button onClick={() => addToCart(false)} disabled={closed} className="btn-soft w-full !py-2.5">
-                    + ใส่ตะกร้าไว้ก่อน (สั่งหลายถ้วย)
-                  </button>
+                  {cart.length === 0 || builderReady ? (
+                    <>
+                      <button onClick={() => addToCart(true)} disabled={closed} className="btn-primary w-full !py-3">
+                        {cart.length > 0 ? "เพิ่มถ้วยนี้ & กรอกที่อยู่" : "สั่งถ้วยนี้ & กรอกที่อยู่"} <ArrowRight className="h-4 w-4" />
+                      </button>
+                      <button onClick={() => addToCart(false)} disabled={closed} className="btn-soft w-full !py-2.5">
+                        + ใส่ตะกร้าไว้ก่อน (สั่งหลายถ้วย)
+                      </button>
+                    </>
+                  ) : (
+                    <button onClick={() => addToCart(false)} disabled={closed} className="btn-soft w-full !py-2.5">
+                      + เพิ่มถ้วยนี้ลงตะกร้า
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -798,12 +807,28 @@ export default function Storefront() {
                       <Clock className="h-4 w-4 text-caramel-500" /> เลือกรอบจัดส่ง
                     </h3>
                     <div className="mb-3 flex flex-wrap gap-2">
-                      {menu.dates.slice(0, 6).map((d) => (
-                        <button key={d.date} onClick={() => { setDateSel(d.date); setSlotId(null); }}
-                          className={`rounded-2xl border px-3 py-1.5 text-xs font-semibold ${dateSel === d.date ? "border-caramel-500 bg-caramel-50 text-caramel-700" : "border-cream-300 bg-white text-cocoa-500"}`}>
-                          {thaiDate(d.date, menu.today)}
-                        </button>
-                      ))}
+                      {menu.dates.slice(0, 6).map((d) => {
+                        const openCount = d.slots.filter((sl) => sl.open).length;
+                        return (
+                          <button
+                            key={d.date}
+                            disabled={openCount === 0}
+                            onClick={() => { setDateSel(d.date); setSlotId(null); }}
+                            className={`rounded-2xl border px-3 py-1.5 text-xs font-semibold transition ${
+                              dateSel === d.date
+                                ? "border-caramel-500 bg-caramel-50 text-caramel-700"
+                                : openCount > 0
+                                  ? "border-cream-300 bg-white text-cocoa-600 hover:border-caramel-400"
+                                  : "cursor-not-allowed border-cream-200 bg-cream-100 text-cocoa-400/50"
+                            }`}
+                          >
+                            {thaiDate(d.date, menu.today)}
+                            <span className="ml-1 font-normal opacity-75">
+                              {openCount > 0 ? `(${openCount})` : "(เต็ม/ปิด)"}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                     {todaySlots.length === 0 ? (
                       <p className="rounded-xl bg-cream-100 p-3 text-center text-xs text-cocoa-400">วันนี้ยังไม่มีรอบส่ง ลองเลือกวันอื่นดูนะคะ</p>

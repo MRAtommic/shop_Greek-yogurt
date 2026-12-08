@@ -60,28 +60,42 @@ create table if not exists admin_secrets (
   pin text not null
 );
 
--- Enable REST access for public storefront & orders; keep admin_secrets completely locked from direct reads
+-- Strict RLS: anonymous customers can read menu/slots/settings, create awaiting_payment orders, and view orders.
+-- All slip submissions and admin writes go through SECURITY DEFINER RPCs below.
 alter table items enable row level security;
 alter table settings enable row level security;
 alter table slots enable row level security;
 alter table orders enable row level security;
 alter table admin_secrets enable row level security;
 
-create policy "anon_all_items" on items for all using (true) with check (true);
-create policy "anon_all_settings" on settings for all using (true) with check (true);
-create policy "anon_all_slots" on slots for all using (true) with check (true);
-create policy "anon_all_orders" on orders for all using (true) with check (true);
+drop policy if exists "anon_all_items" on items;
+drop policy if exists "anon_all_settings" on settings;
+drop policy if exists "anon_all_slots" on slots;
+drop policy if exists "anon_all_orders" on orders;
+
+create policy "anon_select_items" on items for select using (true);
+create policy "anon_select_settings" on settings for select using (true);
+create policy "anon_select_slots" on slots for select using (true);
+create policy "anon_select_orders" on orders for select using (true);
+create policy "anon_insert_orders" on orders for insert with check (status = 'awaiting_payment' and is_demo = 0);
 create policy "deny_all_admin_secrets" on admin_secrets for all using (false) with check (false);
 
 insert into admin_secrets(id, pin) values (1, '1234') on conflict (id) do nothing;
 
+create or replace function _assert_admin(p_pin text)
+returns void language plpgsql security definer as $$
+declare real_pin text;
+begin
+  select pin into real_pin from admin_secrets where id = 1;
+  if real_pin is null or real_pin <> coalesce(p_pin, '') then
+    raise exception 'unauthorized';
+  end if;
+end;
+$$;
+
 create or replace function verify_admin_pin(input_pin text)
-returns jsonb
-language plpgsql
-security definer
-as $$
-declare
-  real_pin text;
+returns jsonb language plpgsql security definer as $$
+declare real_pin text;
 begin
   select pin into real_pin from admin_secrets where id = 1;
   return jsonb_build_object(
@@ -91,16 +105,118 @@ begin
 end;
 $$;
 
-create or replace function change_admin_pin(new_pin text)
-returns boolean
-language plpgsql
-security definer
-as $$
+create or replace function submit_order_slip(p_code text, p_slip text)
+returns boolean language plpgsql security definer as $$
+declare cur_status text;
 begin
-  if length(coalesce(new_pin, '')) < 4 then
-    return false;
+  select status into cur_status from orders where code = upper(p_code);
+  if cur_status is null then raise exception 'ไม่พบออเดอร์'; end if;
+  if cur_status not in ('awaiting_payment', 'slip_review') then
+    raise exception 'ออเดอร์นี้ไม่รับสลิปแล้ว';
   end if;
-  update admin_secrets set pin = new_pin where id = 1;
+  update orders
+  set has_slip = 1, status = 'slip_review', slip_data = p_slip, updated_at = now()::text
+  where code = upper(p_code);
+  return true;
+end;
+$$;
+
+create or replace function admin_set_order_status(p_pin text, p_code text, p_status text)
+returns boolean language plpgsql security definer as $$
+begin
+  perform _assert_admin(p_pin);
+  update orders set status = p_status, updated_at = now()::text where code = upper(p_code);
+  return true;
+end;
+$$;
+
+create or replace function admin_save_item(
+  p_pin text, p_id bigint, p_kind text, p_name text, p_emoji text,
+  p_price int, p_available int, p_pick_from text, p_grams int, p_note text
+)
+returns boolean language plpgsql security definer as $$
+begin
+  perform _assert_admin(p_pin);
+  if p_id is null then
+    insert into items(kind,name,emoji,price,available,sort,pick_from,grams,note)
+    values(p_kind, p_name, coalesce(p_emoji,''), p_price, 1, 99, p_pick_from, p_grams, p_note);
+  else
+    update items set
+      name = coalesce(p_name, name),
+      emoji = coalesce(p_emoji, emoji),
+      price = coalesce(p_price, price),
+      available = coalesce(p_available, available)
+    where id = p_id;
+  end if;
+  return true;
+end;
+$$;
+
+create or replace function admin_delete_item(p_pin text, p_id bigint)
+returns boolean language plpgsql security definer as $$
+begin
+  perform _assert_admin(p_pin);
+  delete from items where id = p_id;
+  return true;
+end;
+$$;
+
+create or replace function admin_add_slots(p_pin text, p_date text, p_times text[])
+returns int language plpgsql security definer as $$
+declare t text; cnt int := 0;
+begin
+  perform _assert_admin(p_pin);
+  foreach t in array p_times loop
+    insert into slots(date, time, open, is_demo) values (p_date, t, 1, 0) on conflict (date, time) do nothing;
+    cnt := cnt + 1;
+  end loop;
+  return cnt;
+end;
+$$;
+
+create or replace function admin_toggle_slot(p_pin text, p_id bigint, p_open int)
+returns boolean language plpgsql security definer as $$
+begin
+  perform _assert_admin(p_pin);
+  update slots set open = p_open where id = p_id;
+  return true;
+end;
+$$;
+
+create or replace function admin_delete_slot(p_pin text, p_id bigint)
+returns boolean language plpgsql security definer as $$
+begin
+  perform _assert_admin(p_pin);
+  if exists(select 1 from orders where slot_id = p_id and status <> 'cancelled') then
+    raise exception 'รอบนี้มีออเดอร์อยู่ ลบไม่ได้';
+  end if;
+  delete from slots where id = p_id;
+  return true;
+end;
+$$;
+
+create or replace function admin_save_settings(p_pin text, p_updates jsonb, p_new_pin text)
+returns boolean language plpgsql security definer as $$
+declare kv record;
+begin
+  perform _assert_admin(p_pin);
+  for kv in select key, value from jsonb_each_text(coalesce(p_updates, '{}'::jsonb)) loop
+    insert into settings(key, value) values (kv.key, kv.value)
+    on conflict (key) do update set value = excluded.value;
+  end loop;
+  if length(coalesce(p_new_pin, '')) >= 4 then
+    update admin_secrets set pin = p_new_pin where id = 1;
+  end if;
+  return true;
+end;
+$$;
+
+create or replace function admin_clear_demo(p_pin text)
+returns boolean language plpgsql security definer as $$
+begin
+  perform _assert_admin(p_pin);
+  delete from orders where is_demo = 1;
+  delete from slots where is_demo = 1 and id not in (select slot_id from orders);
   return true;
 end;
 $$;

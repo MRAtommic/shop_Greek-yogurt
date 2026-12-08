@@ -84,7 +84,7 @@ export default function QueueTab({
   serverOffset: number;
   onChange: () => void;
 }) {
-  const [view, setView] = useState<"active" | "delivered">("active");
+  const [view, setView] = useState<"active" | "delivered" | "cancelled">("active");
   const [tick, setTick] = useState(0);
   const [slip, setSlip] = useState<{ code: string; src: string } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -99,6 +99,10 @@ export default function QueueTab({
   const nowMs = Date.now() + serverOffset + tick * 0;
   const deliveredList = useMemo(
     () => historyOrders.filter((o) => o.status === "delivered").sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+    [historyOrders]
+  );
+  const cancelledList = useMemo(
+    () => historyOrders.filter((o) => o.status === "cancelled").sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
     [historyOrders]
   );
 
@@ -152,13 +156,21 @@ export default function QueueTab({
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${view === "delivered" ? "bg-cocoa-800 text-white" : "text-cocoa-500 hover:text-cocoa-800"}`}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            ส่งแล้ว / ย้อนดู ({deliveredList.length})
+            ส่งแล้ว ({deliveredList.length})
+          </button>
+          <button
+            onClick={() => setView("cancelled")}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${view === "cancelled" ? "bg-cocoa-800 text-white" : "text-cocoa-500 hover:text-cocoa-800"}`}
+          >
+            ยกเลิก ({cancelledList.length})
           </button>
         </div>
         <p className="text-sm text-cocoa-400">
           {view === "active"
             ? "เรียงตามรอบส่งที่ใกล้ถึงที่สุดขึ้นก่อน · กดที่แถวเพื่อดูรายละเอียด"
-            : "รายการที่กดส่งสำเร็จแล้ว — กดดูรายละเอียดหรือย้อนสถานะกลับเข้าคิวได้"}
+            : view === "delivered"
+              ? "รายการที่กดส่งสำเร็จแล้ว (14 วันล่าสุด) — กดดูรายละเอียดหรือย้อนกลับคิวได้"
+              : "รายการที่ถูกยกเลิก (14 วันล่าสุด)"}
         </p>
       </div>
 
@@ -180,34 +192,41 @@ export default function QueueTab({
         </div>
       )}
 
-      {view === "delivered" ? (
-        deliveredList.length === 0 ? (
-          <div className="card p-12 text-center text-cocoa-400">
-            <p className="font-cute text-lg font-semibold text-cocoa-600">ยังไม่มีรายการที่ส่งแล้ว</p>
-            <p className="mt-1 text-sm">ออเดอร์ที่กด &quot;ส่งแล้ว&quot; จะมาอยู่ที่นี่เพื่อย้อนดูหรือดึงกลับคิวได้</p>
-          </div>
-        ) : (
-          <section className="card divide-y divide-cream-200 overflow-hidden">
-            {deliveredList.map((o) => {
-              const isOpen = expanded === o.code;
-              const sum = shortSummary(o);
-              return (
-                <OrderRowCard
-                  key={o.code}
-                  o={o}
-                  sum={sum}
-                  today={today}
-                  isOpen={isOpen}
-                  busy={busy === o.code}
-                  onToggle={() => setExpanded(isOpen ? null : o.code)}
-                  onStatus={(st) => setStatus(o, st)}
-                  onSlip={async () => { const src = await resolveSlipSrc(o.code); setSlip({ code: o.code, src }); }}
-                  deliveredMode
-                />
-              );
-            })}
-          </section>
-        )
+      {view === "delivered" || view === "cancelled" ? (
+        (() => {
+          const list = view === "delivered" ? deliveredList : cancelledList;
+          return list.length === 0 ? (
+            <div className="card p-12 text-center text-cocoa-400">
+              <p className="font-cute text-lg font-semibold text-cocoa-600">
+                {view === "delivered" ? "ยังไม่มีรายการที่ส่งแล้ว" : "ยังไม่มีรายการที่ถูกยกเลิก"}
+              </p>
+              <p className="mt-1 text-sm">
+                {view === "delivered" ? "ออเดอร์ที่กด \"ส่งแล้ว\" จะมาอยู่ที่นี่เพื่อย้อนดูหรือดึงกลับคิวได้" : "รายการที่ยกเลิกใน 14 วันล่าสุดจะแสดงที่นี่"}
+              </p>
+            </div>
+          ) : (
+            <section className="card divide-y divide-cream-200 overflow-hidden">
+              {list.map((o) => {
+                const isOpen = expanded === o.code;
+                const sum = shortSummary(o);
+                return (
+                  <OrderRowCard
+                    key={o.code}
+                    o={o}
+                    sum={sum}
+                    today={today}
+                    isOpen={isOpen}
+                    busy={busy === o.code}
+                    onToggle={() => setExpanded(isOpen ? null : o.code)}
+                    onStatus={(st) => setStatus(o, st)}
+                    onSlip={async () => { const src = await resolveSlipSrc(o.code); setSlip({ code: o.code, src }); }}
+                    historyMode
+                  />
+                );
+              })}
+            </section>
+          );
+        })()
       ) : groups.length === 0 ? (
         <div className="card p-12 text-center text-cocoa-400">
           <p className="font-cute text-xl font-semibold text-cocoa-600">ยังไม่มีออเดอร์ที่ต้องทำ</p>
@@ -305,7 +324,7 @@ function OrderRowCard({
   onToggle,
   onStatus,
   onSlip,
-  deliveredMode,
+  historyMode,
 }: {
   o: OrderRow;
   rank?: number | null;
@@ -316,7 +335,7 @@ function OrderRowCard({
   onToggle: () => void;
   onStatus: (st: OrderStatus) => void;
   onSlip: () => void;
-  deliveredMode?: boolean;
+  historyMode?: boolean;
 }) {
   const paid = o.status !== "awaiting_payment";
   const done = o.status === "ready";
@@ -329,7 +348,7 @@ function OrderRowCard({
         className="flex cursor-pointer flex-col justify-between gap-3 px-4 py-4 transition hover:bg-cream-50/70 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
       >
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          {!deliveredMode && (
+          {!historyMode && (
             rank ? (
               <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-cute text-sm font-bold ${rank === 1 ? "bg-cocoa-800 text-white" : "border border-cream-300 bg-cream-50 text-cocoa-600"}`}>
                 {rank}
@@ -346,7 +365,7 @@ function OrderRowCard({
               <span className="font-cute text-lg font-bold text-cocoa-800">{o.nickname}</span>
               <span className="text-sm text-cocoa-400">{o.code}</span>
               <span className="text-sm font-medium text-cocoa-600">{o.dorm}</span>
-              {deliveredMode && (
+              {historyMode && (
                 <span className="text-xs text-cocoa-400">รอบ {thaiDate(o.slot_date, today)} {o.slot_time} น.</span>
               )}
             </div>
@@ -369,10 +388,12 @@ function OrderRowCard({
               <Receipt className="h-4 w-4 text-cocoa-500" /> สลิป
             </button>
           ) : null}
-          {deliveredMode ? (
-            <button disabled={busy} onClick={() => onStatus("ready")} className="btn-soft !px-3.5 !py-2 !text-sm">
-              <RotateCcw className="h-3.5 w-3.5" /> ย้อนกลับคิว
-            </button>
+          {historyMode ? (
+            o.status === "delivered" && (
+              <button disabled={busy} onClick={() => onStatus("ready")} className="btn-soft !px-3.5 !py-2 !text-sm">
+                <RotateCcw className="h-3.5 w-3.5" /> ย้อนกลับคิว
+              </button>
+            )
           ) : nx ? (
             <button
               disabled={busy}

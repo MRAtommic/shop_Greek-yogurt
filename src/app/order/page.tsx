@@ -30,14 +30,14 @@ async function compress(file: File): Promise<string> {
     i.onerror = rej;
     i.src = url;
   });
-  const max = 1200;
+  const max = 900;
   const k = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement("canvas");
   c.width = Math.round(img.width * k);
   c.height = Math.round(img.height * k);
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
-  return c.toDataURL("image/jpeg", 0.82);
+  return c.toDataURL("image/jpeg", 0.75);
 }
 
 export default function OrderPage() {
@@ -57,6 +57,7 @@ function OrderInner() {
   const [msg, setMsg] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showQrMore, setShowQrMore] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -119,7 +120,8 @@ function OrderInner() {
   const o = data.order;
   const cancelled = o.status === "cancelled";
   const stepIdx = o.status === "awaiting_payment" ? -1 : STATUS_FLOW.indexOf(o.status);
-  const needsPay = o.status === "awaiting_payment" || o.status === "slip_review";
+  const awaitingPay = o.status === "awaiting_payment";
+  const slipReview = o.status === "slip_review";
 
   return (
     <Shell>
@@ -160,7 +162,7 @@ function OrderInner() {
         )}
       </div>
 
-      {needsPay && (
+      {awaitingPay && (
         <div className="card mb-5 overflow-hidden">
           <div className="bg-[#1c3d6e] px-5 py-3 text-center font-cute font-semibold text-white">โอนผ่านพร้อมเพย์ (PromptPay)</div>
           <div className="p-5 text-center">
@@ -176,19 +178,51 @@ function OrderInner() {
             </button>
 
             <div className="mt-5 border-t border-dashed border-cream-300 pt-5">
-              <p className="mb-3 font-cute font-semibold">{o.has_slip ? "ส่งสลิปแล้ว — รอร้านตรวจสอบ" : "โอนเสร็จแล้ว แนบสลิปตรงนี้เลย"}</p>
+              <p className="mb-3 font-cute font-semibold">โอนเสร็จแล้ว แนบสลิปตรงนี้เลย</p>
               {preview && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={preview} alt="slip" className="mx-auto mb-3 max-h-56 rounded-xl border border-cream-300" />
               )}
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-              <button onClick={() => fileRef.current?.click()} disabled={uploading} className={`${o.has_slip ? "btn-soft" : "btn-primary"} w-full !py-3 sm:w-auto sm:!px-6`}>
+              <button onClick={() => fileRef.current?.click()} disabled={uploading} className="btn-primary w-full !py-3 sm:w-auto sm:!px-6">
                 <Paperclip className="h-4 w-4" />
-                {uploading ? "กำลังส่ง…" : o.has_slip ? "ส่งสลิปใหม่" : "แนบสลิปการโอน"}
+                {uploading ? "กำลังส่ง…" : "แนบสลิปการโอน"}
               </button>
               {msg && <p className="mt-2 text-xs text-berry-700">{msg}</p>}
             </div>
           </div>
+        </div>
+      )}
+
+      {slipReview && (
+        <div className="card mb-5 p-5 text-center">
+          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-sage-100 text-sage-700">
+            <Check className="h-5 w-5" />
+          </div>
+          <p className="font-cute text-lg font-bold text-cocoa-800">ได้รับสลิปเรียบร้อยแล้ว</p>
+          <p className="mt-1 text-sm text-cocoa-500">ร้านกำลังตรวจสอบยอดเงิน ({money(o.total)}) รอสักครู่นะคะ</p>
+          {preview && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={preview} alt="slip" className="mx-auto mt-4 max-h-56 rounded-xl border border-cream-300" />
+          )}
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button onClick={() => fileRef.current?.click()} disabled={uploading} className="btn-soft btn-sm">
+              <Paperclip className="h-3.5 w-3.5" />
+              {uploading ? "กำลังส่ง…" : "ส่งสลิปใหม่ (กรณีส่งผิด)"}
+            </button>
+            <button onClick={() => setShowQrMore((v) => !v)} className="btn-soft btn-sm">
+              {showQrMore ? "ซ่อน QR" : "ดู QR พร้อมเพย์"}
+            </button>
+          </div>
+          {msg && <p className="mt-2 text-xs text-berry-700">{msg}</p>}
+          {showQrMore && data.qr && (
+            <div className="mt-4 border-t border-dashed border-cream-200 pt-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={data.qr} alt="PromptPay QR" className="mx-auto w-52 max-w-full rounded-2xl border border-cream-300 bg-white p-2" />
+              <p className="mt-2 text-xs text-cocoa-500">{data.promptpay_name} · {data.promptpay_id_masked}</p>
+            </div>
+          )}
         </div>
       )}
 

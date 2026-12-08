@@ -26,6 +26,7 @@ export const HAS_SUPABASE = !!(SB_URL && SB_KEY);
 const LS_KEY = "yg_static_db_v1";
 const ADMIN_AUTH_KEY = "yg_static_admin_v1";
 const ADMIN_DEFAULT_KEY = "yg_static_default_pin_v1";
+const ADMIN_PIN_KEY = "yg_static_pin_v1";
 
 type SlotRec = { id: number; date: string; time: string; open: number; is_demo: number };
 type StoreData = {
@@ -197,7 +198,14 @@ function readLS(): StoreData {
 }
 
 function writeLS(d: StoreData) {
-  localStorage.setItem(LS_KEY, JSON.stringify(d));
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(d));
+  } catch {
+    // Prune slips from already-completed orders if browser storage quota is tight
+    const completed = new Set(d.orders.filter((o) => o.status === "delivered" || o.status === "cancelled").map((o) => o.code));
+    for (const c of completed) delete d.slips[c];
+    localStorage.setItem(LS_KEY, JSON.stringify(d));
+  }
 }
 
 // ---------- Supabase helpers (used only when HAS_SUPABASE) ----------
@@ -465,15 +473,15 @@ export async function staticRequest(
       const code = slipUp[1].toUpperCase();
       const image = String(b.image ?? "");
       if (!/^data:image\/(jpeg|png|webp);base64,/.test(image)) return fail(400, "ไฟล์รูปไม่ถูกต้อง");
+      if (image.length > 5_500_000) return fail(400, "รูปใหญ่เกินไป (สูงสุด 4MB)");
       if (HAS_SUPABASE) {
-        await sb(`/orders?code=eq.${encodeURIComponent(code)}`, {
-          method: "PATCH",
-          body: JSON.stringify({ has_slip: 1, status: "slip_review", slip_data: image, updated_at: new Date().toISOString() }),
-        });
+        await sb("/rpc/submit_order_slip", { method: "POST", body: JSON.stringify({ p_code: code, p_slip: image }) });
       } else {
         const st = readLS();
         const o = st.orders.find((x) => x.code === code);
         if (!o) return fail(404, "ไม่พบออเดอร์");
+        if (!["awaiting_payment", "slip_review"].includes(o.status))
+          return fail(400, "ออเดอร์นี้ไม่รับสลิปแล้ว");
         o.has_slip = 1;
         o.status = "slip_review";
         o.updated_at = new Date().toISOString();
@@ -503,6 +511,7 @@ export async function staticRequest(
           });
           if (!res?.ok) return fail(401, "รหัสผ่านไม่ถูกต้อง");
           sessionStorage.setItem(ADMIN_AUTH_KEY, "1");
+          sessionStorage.setItem(ADMIN_PIN_KEY, pin);
           sessionStorage.setItem(ADMIN_DEFAULT_KEY, res.is_default ? "1" : "0");
           return { ok: true, status: 200, data: { ok: true } };
         }
@@ -513,12 +522,14 @@ export async function staticRequest(
       if (method === "DELETE") {
         sessionStorage.removeItem(ADMIN_AUTH_KEY);
         sessionStorage.removeItem(ADMIN_DEFAULT_KEY);
+        sessionStorage.removeItem(ADMIN_PIN_KEY);
         return { ok: true, status: 200, data: { ok: true } };
       }
     }
 
     // Require admin below
     if (sessionStorage.getItem(ADMIN_AUTH_KEY) !== "1") return fail(401, "unauthorized");
+    const adminPin = sessionStorage.getItem(ADMIN_PIN_KEY) ?? "";
 
     // Admin orders
     if (pathname === "/api/admin/orders" && method === "GET") {
@@ -545,10 +556,10 @@ export async function staticRequest(
       const code = adminOrd[1].toUpperCase();
       const status = b.status as OrderStatus | undefined;
       if (status && !(status in STATUS_LABEL)) return fail(400, "bad status");
-      if (HAS_SUPABASE) {
-        await sb(`/orders?code=eq.${encodeURIComponent(code)}`, {
-          method: "PATCH",
-          body: JSON.stringify({ ...(status ? { status } : {}), updated_at: new Date().toISOString() }),
+      if (HAS_SUPABASE && status) {
+        await sb("/rpc/admin_set_order_status", {
+          method: "POST",
+          body: JSON.stringify({ p_pin: adminPin, p_code: code, p_status: status }),
         });
       } else {
         const st = readLS();
@@ -578,7 +589,13 @@ export async function staticRequest(
           note: (b.note as string) ?? null,
         };
         if (HAS_SUPABASE) {
-          await sb("/items", { method: "POST", body: JSON.stringify(newItem) });
+          await sb("/rpc/admin_save_item", {
+            method: "POST",
+            body: JSON.stringify({
+              p_pin: adminPin, p_id: null, p_kind: newItem.kind, p_name: newItem.name, p_emoji: newItem.emoji,
+              p_price: newItem.price, p_available: 1, p_pick_from: newItem.pick_from, p_grams: newItem.grams, p_note: newItem.note,
+            }),
+          });
         } else {
           const st = readLS();
           st.items.push({ ...newItem, id: st.nextId++ });
@@ -594,7 +611,13 @@ export async function staticRequest(
         if (b.price !== undefined) patch.price = Math.max(0, Math.floor(Number(b.price) || 0));
         if (b.available !== undefined) patch.available = b.available ? 1 : 0;
         if (HAS_SUPABASE) {
-          await sb(`/items?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+          await sb("/rpc/admin_save_item", {
+            method: "POST",
+            body: JSON.stringify({
+              p_pin: adminPin, p_id: id, p_kind: null, p_name: patch.name ?? null, p_emoji: patch.emoji ?? null,
+              p_price: patch.price ?? null, p_available: patch.available ?? null, p_pick_from: null, p_grams: null, p_note: null,
+            }),
+          });
         } else {
           const st = readLS();
           const cur = st.items.find((x) => x.id === id);
@@ -604,7 +627,7 @@ export async function staticRequest(
       }
       if (method === "DELETE") {
         const id = Number(params.get("id"));
-        if (HAS_SUPABASE) await sb(`/items?id=eq.${id}`, { method: "DELETE" });
+        if (HAS_SUPABASE) await sb("/rpc/admin_delete_item", { method: "POST", body: JSON.stringify({ p_pin: adminPin, p_id: id }) });
         else { const st = readLS(); st.items = st.items.filter((x) => x.id !== id); writeLS(st); }
         return { ok: true, status: 200, data: { ok: true } };
       }
@@ -637,11 +660,16 @@ export async function staticRequest(
         if (HAS_SUPABASE) {
           if (b.copyFrom && b.copyTo) {
             const src = await sb<{ time: string }[]>(`/slots?date=eq.${b.copyFrom}&select=time`);
-            for (const r of src) await sb("/slots?on_conflict=date,time", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify({ date: b.copyTo, time: r.time, open: 1, is_demo: 0 }) });
-            return { ok: true, status: 200, data: { ok: true, copied: src.length } };
+            const times = src.map((r) => r.time);
+            if (times.length) {
+              await sb("/rpc/admin_add_slots", { method: "POST", body: JSON.stringify({ p_pin: adminPin, p_date: b.copyTo, p_times: times }) });
+            }
+            return { ok: true, status: 200, data: { ok: true, copied: times.length } };
           }
           const times = (b.times as string[]) ?? (b.time ? [String(b.time)] : []);
-          for (const t of times) await sb("/slots?on_conflict=date,time", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify({ date: b.date, time: t, open: 1, is_demo: 0 }) });
+          if (times.length) {
+            await sb("/rpc/admin_add_slots", { method: "POST", body: JSON.stringify({ p_pin: adminPin, p_date: b.date, p_times: times }) });
+          }
           return { ok: true, status: 200, data: { ok: true } };
         }
         const st = readLS();
@@ -658,16 +686,14 @@ export async function staticRequest(
       }
       if (method === "PUT") {
         const id = Number(b.id);
-        if (HAS_SUPABASE) await sb(`/slots?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ open: b.open ? 1 : 0 }) });
+        if (HAS_SUPABASE) await sb("/rpc/admin_toggle_slot", { method: "POST", body: JSON.stringify({ p_pin: adminPin, p_id: id, p_open: b.open ? 1 : 0 }) });
         else { const st = readLS(); const s = st.slots.find((x) => x.id === id); if (s) { s.open = b.open ? 1 : 0; writeLS(st); } }
         return { ok: true, status: 200, data: { ok: true } };
       }
       if (method === "DELETE") {
         const id = Number(params.get("id"));
         if (HAS_SUPABASE) {
-          const used = await sb<{ id: number }[]>(`/orders?slot_id=eq.${id}&status=neq.cancelled&select=id`);
-          if (used.length) return fail(400, "รอบนี้มีออเดอร์อยู่ ลบไม่ได้");
-          await sb(`/slots?id=eq.${id}`, { method: "DELETE" });
+          await sb("/rpc/admin_delete_slot", { method: "POST", body: JSON.stringify({ p_pin: adminPin, p_id: id }) });
         } else {
           const st = readLS();
           if (st.orders.some((o) => o.slot_id === id && o.status !== "cancelled")) return fail(400, "รอบนี้มีออเดอร์อยู่ ลบไม่ได้");
@@ -688,17 +714,14 @@ export async function staticRequest(
       }
       if (method === "PUT") {
         const updates: Record<string, string> = {};
+        let newPin: string | null = null;
         for (const [k, v] of Object.entries(b)) {
           if (v === undefined) continue;
           if (k === "new_pin" && v) {
             const np = String(v);
             if (np.length < 4 || np.length > 32) return fail(400, "รหัสผ่านต้องยาว 4-32 ตัวอักษร");
-            if (HAS_SUPABASE) {
-              await sb("/rpc/change_admin_pin", { method: "POST", body: JSON.stringify({ new_pin: np }) });
-              sessionStorage.setItem(ADMIN_DEFAULT_KEY, np === "1234" ? "1" : "0");
-            } else {
-              updates.admin_pin = np;
-            }
+            newPin = np;
+            if (!HAS_SUPABASE) updates.admin_pin = np;
           } else if (k === "shop_open") {
             updates.shop_open = v === true || v === "1" || v === "true" ? "1" : "0";
           } else if (k === "promptpay_id") {
@@ -710,8 +733,14 @@ export async function staticRequest(
           }
         }
         if (HAS_SUPABASE) {
-          const rows = Object.entries(updates).map(([key, value]) => ({ key, value }));
-          if (rows.length) await sb("/settings?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(rows) });
+          await sb("/rpc/admin_save_settings", {
+            method: "POST",
+            body: JSON.stringify({ p_pin: adminPin, p_updates: updates, p_new_pin: newPin }),
+          });
+          if (newPin) {
+            sessionStorage.setItem(ADMIN_PIN_KEY, newPin);
+            sessionStorage.setItem(ADMIN_DEFAULT_KEY, newPin === "1234" ? "1" : "0");
+          }
         } else {
           const st = readLS();
           Object.assign(st.settings, updates);
@@ -765,8 +794,7 @@ export async function staticRequest(
     // Clear demo
     if (pathname === "/api/admin/clear-demo" && method === "POST") {
       if (HAS_SUPABASE) {
-        await sb("/orders?is_demo=eq.1", { method: "DELETE" });
-        await sb("/slots?is_demo=eq.1", { method: "DELETE" });
+        await sb("/rpc/admin_clear_demo", { method: "POST", body: JSON.stringify({ p_pin: adminPin }) });
       } else {
         const st = readLS();
         const usedIds = new Set(st.orders.filter((o) => !o.is_demo).map((o) => o.slot_id));
