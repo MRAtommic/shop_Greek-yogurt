@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, Download, Paperclip, Search } from "lucide-react";
+import { Check, Copy, Download, Paperclip, Search } from "lucide-react";
 import {
   STATUS_FLOW,
   STATUS_LABEL,
@@ -55,6 +55,7 @@ function OrderInner() {
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -87,6 +88,13 @@ function OrderInner() {
     }
   }
 
+  function copyLink() {
+    navigator.clipboard?.writeText(window.location.href).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
   function downloadQr() {
     if (!data?.qr) return;
     const a = document.createElement("a");
@@ -117,7 +125,13 @@ function OrderInner() {
       <div className="mb-5 text-center">
         <p className="text-xs font-semibold tracking-widest text-cocoa-400">เลขออเดอร์</p>
         <h1 className="font-cute text-4xl font-bold tracking-wider text-caramel-600">{o.code}</h1>
-        <p className="mt-1 text-xs text-cocoa-400">จดหรือแคปหน้านี้ไว้ เพื่อกลับมาเช็กสถานะได้ทุกเมื่อ</p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <button onClick={copyLink} className="btn-soft btn-sm">
+            {copied ? <Check className="h-3.5 w-3.5 text-sage-600" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? "คัดลอกลิงก์แล้ว" : "คัดลอกลิงก์เช็กสถานะ"}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-cocoa-400">กลับมาดูออเดอร์ได้ทุกเมื่อจากปุ่ม &quot;เช็กออเดอร์&quot; หน้าแรก (ใช้เลขออเดอร์หรือเบอร์โทร)</p>
       </div>
 
       <div className="card mb-5 p-5">
@@ -162,7 +176,7 @@ function OrderInner() {
 
             <div className="mt-5 border-t border-dashed border-cream-300 pt-5">
               <p className="mb-3 font-cute font-semibold">{o.has_slip ? "ส่งสลิปแล้ว — รอร้านตรวจสอบ" : "โอนเสร็จแล้ว แนบสลิปตรงนี้เลย"}</p>
-              {(preview || o.has_slip) && preview && (
+              {preview && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={preview} alt="slip" className="mx-auto mb-3 max-h-56 rounded-xl border border-cream-300" />
               )}

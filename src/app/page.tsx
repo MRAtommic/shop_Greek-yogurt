@@ -19,10 +19,12 @@ import {
   assetPath,
   haversineKm,
   money,
+  STATUS_LABEL,
   thaiDate,
   type CupInput,
   type Dorm,
   type Item,
+  type OrderStatus,
 } from "@/lib/shared";
 import { clientApi } from "@/lib/clientApi";
 import type { LatLng } from "@/components/MapPicker";
@@ -46,6 +48,10 @@ type MenuData = {
 const CART_KEY = "yg_cart_v1";
 const PROFILE_KEY = "yg_profile_v1";
 const LAST_ORDER_KEY = "yg_last_order_v1";
+const MY_ORDERS_KEY = "yg_my_orders_v1";
+
+type SavedOrder = { code: string; total: number; slotDate?: string; slotTime?: string };
+type PhoneOrder = { code: string; slot_date: string; slot_time: string; total: number; status: OrderStatus; cups: number };
 
 // Subtle natural color dots for fruits (replaces cartoon emojis)
 const FRUIT_DOT: Record<string, string> = {
@@ -90,8 +96,11 @@ export default function Storefront() {
   const [err, setErr] = useState("");
   const [geoMsg, setGeoMsg] = useState("");
   const [trackOpen, setTrackOpen] = useState(false);
-  const [trackCode, setTrackCode] = useState("");
-  const [lastOrder, setLastOrder] = useState("");
+  const [trackInput, setTrackInput] = useState("");
+  const [myOrders, setMyOrders] = useState<SavedOrder[]>([]);
+  const [foundOrders, setFoundOrders] = useState<PhoneOrder[] | null>(null);
+  const [trackErr, setTrackErr] = useState("");
+  const [trackBusy, setTrackBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -123,8 +132,13 @@ export default function Storefront() {
         setDormName(p.dormName ?? ""); setSpot(p.spot ?? "");
         if (p.pin) setPin(p.pin);
       }
-      const last = localStorage.getItem(LAST_ORDER_KEY);
-      if (last) setLastOrder(last);
+      const saved = JSON.parse(localStorage.getItem(MY_ORDERS_KEY) ?? "null") as SavedOrder[] | null;
+      if (Array.isArray(saved) && saved.length) {
+        setMyOrders(saved);
+      } else {
+        const last = localStorage.getItem(LAST_ORDER_KEY);
+        if (last) setMyOrders([{ code: last, total: 0 }]);
+      }
     } catch { /* ignore */ }
   }, []);
   useEffect(() => { localStorage.setItem(CART_KEY, JSON.stringify(cart)); }, [cart]);
@@ -242,8 +256,14 @@ export default function Storefront() {
         load();
         return;
       }
+      const pickedSlot = todaySlots.find((x) => x.id === slotId);
+      const nextSaved: SavedOrder[] = [
+        { code: r.data.code, total: r.data.total, slotDate: dateSel, slotTime: pickedSlot?.time },
+        ...myOrders.filter((x) => x.code !== r.data.code),
+      ].slice(0, 10);
       localStorage.setItem(PROFILE_KEY, JSON.stringify({ nickname, phone, contactType, contact, dormName, spot, pin }));
       localStorage.setItem(LAST_ORDER_KEY, r.data.code);
+      localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(nextSaved));
       setCart([]);
       router.push(`/order?code=${r.data.code}`);
     } catch {
@@ -264,6 +284,25 @@ export default function Storefront() {
   const s = menu.settings;
   const closed = !s.shop_open;
 
+  async function onTrackSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setTrackErr("");
+    setFoundOrders(null);
+    const q = trackInput.trim();
+    if (!q) return;
+    const digits = q.replace(/[\s-]/g, "");
+    if (/^0\d{8,9}$/.test(digits)) {
+      setTrackBusy(true);
+      const r = await clientApi<{ orders: PhoneOrder[] }>(`/api/orders?phone=${encodeURIComponent(digits)}`);
+      setTrackBusy(false);
+      if (!r.ok) return setTrackErr(r.data.error ?? "ค้นหาไม่สำเร็จ");
+      if (!r.data.orders.length) return setTrackErr("ไม่พบออเดอร์ของเบอร์นี้");
+      setFoundOrders(r.data.orders);
+      return;
+    }
+    router.push(`/order?code=${q.toUpperCase()}`);
+  }
+
   return (
     <div className="min-h-screen bg-cream-100 pb-28">
       {/* top bar */}
@@ -280,8 +319,13 @@ export default function Storefront() {
           </a>
           <nav className="flex items-center gap-1.5 text-sm font-medium text-cocoa-600">
             <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">สั่งเลย</a>
-            <button onClick={() => setTrackOpen((v) => !v)} className="rounded-full px-3.5 py-1.5 hover:bg-cream-200/70">
-              เช็กออเดอร์
+            <button onClick={() => setTrackOpen((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 hover:bg-cream-200/70">
+              <span>เช็กออเดอร์</span>
+              {myOrders.length > 0 && (
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-honey-400 px-1 text-[10px] font-bold text-cocoa-900">
+                  {myOrders.length}
+                </span>
+              )}
             </button>
             <a href="#cart" className="relative inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-1.5 text-cocoa-700 shadow-soft hover:bg-cream-50">
               <ShoppingBag className="h-4 w-4 text-caramel-500" />
@@ -297,28 +341,47 @@ export default function Storefront() {
       </header>
 
       {trackOpen && (
-        <div className="border-b border-cream-300 bg-white px-4 py-3 shadow-soft">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const c = trackCode.trim().toUpperCase();
-              if (c) router.push(`/order?code=${c}`);
-            }}
-            className="mx-auto flex max-w-5xl flex-wrap items-center justify-end gap-2"
-          >
-            {lastOrder && (
-              <Link href={`/order?code=${lastOrder}`} className="rounded-full bg-cream-100 px-3 py-1.5 text-xs font-semibold text-caramel-600 hover:bg-cream-200">
-                ออเดอร์ล่าสุด: {lastOrder}
-              </Link>
+        <div className="border-b border-cream-300 bg-white px-4 py-4 shadow-soft">
+          <div className="mx-auto max-w-5xl space-y-3">
+            <form onSubmit={onTrackSubmit} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-cocoa-500">ค้นหาด้วยเลขออเดอร์ (เช่น YG...) หรือเบอร์โทรที่ใช้สั่ง</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  className="field !w-60 !py-1.5 text-xs"
+                  value={trackInput}
+                  onChange={(e) => { setTrackInput(e.target.value); setTrackErr(""); }}
+                  placeholder="เลขออเดอร์ หรือ เบอร์โทร 08x..."
+                />
+                <button className="btn-primary btn-sm" disabled={!trackInput.trim() || trackBusy}>
+                  {trackBusy ? "กำลังค้นหา…" : "เช็กสถานะ"}
+                </button>
+              </div>
+            </form>
+            {trackErr && <p className="text-right text-xs text-berry-700">{trackErr}</p>}
+            {foundOrders && (
+              <div className="flex flex-wrap gap-2 border-t border-dashed border-cream-300 pt-3">
+                <span className="self-center text-xs text-cocoa-400">พบออเดอร์:</span>
+                {foundOrders.map((o) => (
+                  <Link key={o.code} href={`/order?code=${o.code}`} className="rounded-2xl border border-cream-300 bg-cream-50 px-3 py-1.5 text-xs hover:border-caramel-400">
+                    <span className="font-bold text-caramel-600">{o.code}</span>
+                    <span className="text-cocoa-500"> · {thaiDate(o.slot_date)} {o.slot_time} น. · {money(o.total)} · {STATUS_LABEL[o.status]}</span>
+                  </Link>
+                ))}
+              </div>
             )}
-            <input
-              className="field !w-48 !py-1.5 text-xs uppercase"
-              value={trackCode}
-              onChange={(e) => setTrackCode(e.target.value)}
-              placeholder="กรอกเลขออเดอร์ (เช่น YG...)"
-            />
-            <button className="btn-primary btn-sm" disabled={!trackCode.trim()}>เช็กสถานะ</button>
-          </form>
+            {myOrders.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-cream-300 pt-3">
+                <span className="text-xs text-cocoa-400">ออเดอร์ล่าสุดในเครื่องนี้:</span>
+                {myOrders.map((m) => (
+                  <Link key={m.code} href={`/order?code=${m.code}`} className="rounded-full border border-cream-300 bg-cream-50 px-3 py-1 text-xs font-semibold text-cocoa-700 hover:border-caramel-400">
+                    <span className="text-caramel-600">{m.code}</span>
+                    {m.total > 0 && <span className="font-normal text-cocoa-500"> · {money(m.total)}</span>}
+                    {m.slotTime && <span className="font-normal text-cocoa-400"> ({m.slotTime} น.)</span>}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

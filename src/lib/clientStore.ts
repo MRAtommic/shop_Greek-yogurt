@@ -293,6 +293,29 @@ export async function staticRequest(
       };
     }
 
+    // GET /api/orders?phone=...
+    if (pathname === "/api/orders" && method === "GET") {
+      const phone = String(params.get("phone") ?? "").trim().replace(/[\s-]/g, "");
+      if (!/^0\d{8,9}$/.test(phone)) return fail(400, "กรุณากรอกเบอร์โทร 9-10 หลักให้ถูกต้อง");
+      const rows = HAS_SUPABASE
+        ? await sb<OrderRow[]>(`/orders?phone=eq.${encodeURIComponent(phone)}&is_demo=eq.0&order=created_at.desc&limit=10`)
+        : readLS().orders.filter((o) => o.phone === phone && !o.is_demo).sort((a, z) => z.created_at.localeCompare(a.created_at)).slice(0, 10);
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          orders: rows.map((o) => ({
+            code: o.code,
+            slot_date: o.slot_date,
+            slot_time: o.slot_time,
+            total: o.total,
+            status: o.status,
+            cups: cupCount(o.items),
+          })),
+        },
+      };
+    }
+
     // POST /api/orders
     if (pathname === "/api/orders" && method === "POST") {
       const st = HAS_SUPABASE ? null : readLS();

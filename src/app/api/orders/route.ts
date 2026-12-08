@@ -1,11 +1,31 @@
 import { NextResponse } from "next/server";
 import { db, getSettings, newOrderCode } from "@/lib/db";
-import { priceCups, ValidationError } from "@/lib/orders";
-import { haversineKm, slotMs, type CupInput } from "@/lib/shared";
+import { listOrders, priceCups, ValidationError } from "@/lib/orders";
+import { cupCount, haversineKm, slotMs, type CupInput } from "@/lib/shared";
 
 export const dynamic = "force-dynamic";
 
 const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+
+export async function GET(req: Request) {
+  const phone = str(new URL(req.url).searchParams.get("phone"), 20).replace(/[\s-]/g, "");
+  if (!/^0\d{8,9}$/.test(phone))
+    return NextResponse.json({ error: "กรุณากรอกเบอร์โทร 9-10 หลักให้ถูกต้อง" }, { status: 400 });
+  const rows = listOrders(
+    "WHERE o.phone = ? AND o.is_demo = 0 ORDER BY o.created_at DESC LIMIT 10",
+    phone
+  );
+  return NextResponse.json({
+    orders: rows.map((o) => ({
+      code: o.code,
+      slot_date: o.slot_date,
+      slot_time: o.slot_time,
+      total: o.total,
+      status: o.status,
+      cups: cupCount(o.items),
+    })),
+  });
+}
 
 export async function POST(req: Request) {
   try {
