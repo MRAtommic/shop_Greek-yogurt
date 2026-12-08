@@ -238,7 +238,7 @@ insert into items(kind,name,emoji,price,available,sort,image,pick_from,grams,not
 insert into settings(key, value) values
   ('shop_name', 'กรีกโยเกิร์ต'),
   ('shop_handle', '@yogreek._yogurt'),
-  ('shop_tagline', 'โฮมเมด by yogreek._yo'),
+  ('shop_tagline', 'โฮมเมดเนื้อแน่น ทำสดใหม่ทุกวัน'),
   ('announcement', 'ส่งฟรีทุกหอ · แถมน้ำผึ้ง 1 กระปุก (15 กรัม) ทุกออเดอร์'),
   ('shop_open', '1'),
   ('closed_message', 'ร้านพักผ่อนชั่วคราวนะคะ กลับมาเปิดรับออเดอร์เร็วๆ นี้'),

@@ -377,10 +377,7 @@ export default function Storefront() {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 font-cute text-sm font-bold text-white shadow-soft">
               Y
             </span>
-            <span className="leading-none">
-              <span className="block font-cute text-base font-bold text-cocoa-800">{s.shop_name}</span>
-              <span className="mt-0.5 block text-[11px] text-cocoa-400">{s.shop_handle}</span>
-            </span>
+            <span className="font-cute text-lg font-bold text-cocoa-800">{s.shop_name}</span>
           </a>
           <nav className="flex items-center gap-1 text-xs font-medium text-cocoa-600 sm:gap-1.5 sm:text-sm">
             <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">สั่งเลย</a>
@@ -463,18 +460,10 @@ export default function Storefront() {
       <section className="border-b border-cream-300/60 bg-cream-50/60">
         <div className="mx-auto grid max-w-5xl items-center gap-6 px-4 py-8 md:grid-cols-[1.05fr_0.95fr] md:gap-10 md:py-12">
           <div className="order-2 md:order-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold tracking-wide text-caramel-600">
-              <span>{s.shop_tagline}</span>
-              <span aria-hidden="true">·</span>
-              {igUrl(s.shop_handle) ? (
-                <a href={igUrl(s.shop_handle)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
-                  <Instagram className="h-3.5 w-3.5" /> {s.shop_handle}
-                </a>
-              ) : (
-                <span>{s.shop_handle}</span>
-              )}
-            </div>
-            <h1 className="mt-3.5 font-cute text-3xl font-bold leading-[1.35] text-cocoa-800 sm:text-4xl md:text-5xl">
+            {s.shop_tagline && (
+              <p className="text-xs font-semibold tracking-wide text-caramel-600">{s.shop_tagline}</p>
+            )}
+            <h1 className="mt-3 font-cute text-3xl font-bold leading-[1.35] text-cocoa-800 sm:text-4xl md:text-5xl">
               {s.shop_name}
             </h1>
             <p className="mt-4 max-w-md text-sm leading-[1.75] text-cocoa-500 sm:text-[15px]">
@@ -488,7 +477,6 @@ export default function Storefront() {
             )}
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <a href="#build" className="btn-primary w-full !py-3 !text-base sm:w-auto sm:!px-7">เลือกเมนูสั่งเลย</a>
-              <span className="w-full text-center text-xs text-cocoa-400 sm:w-auto sm:text-left">Size S 59฿ · Size M 79฿ · ส่งฟรีทุกหอ</span>
             </div>
           </div>
           <div className="order-1 md:order-2">
@@ -726,17 +714,21 @@ export default function Storefront() {
       </section>
 
       <footer className="mx-auto mt-16 max-w-5xl px-4 text-center text-xs text-cocoa-400">
-        <p className="font-cute text-sm font-semibold text-cocoa-500">{s.shop_name} · {s.shop_handle}</p>
+        <p className="font-cute text-sm font-semibold text-cocoa-500">{s.shop_name}</p>
         <p className="mt-1">ทำสดใหม่ ส่งเป็นรอบ</p>
-        {igUrl(s.shop_handle) && (
-          <a
-            href={igUrl(s.shop_handle)}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-4 py-1.5 text-xs font-semibold text-cocoa-700 shadow-soft hover:border-caramel-400 hover:text-caramel-600"
-          >
-            <Instagram className="h-3.5 w-3.5" /> ทัก IG {s.shop_handle}
-          </a>
+        {s.shop_handle && (
+          igUrl(s.shop_handle) ? (
+            <a
+              href={igUrl(s.shop_handle)}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-4 py-1.5 text-xs font-semibold text-cocoa-700 shadow-soft hover:border-caramel-400 hover:text-caramel-600"
+            >
+              <Instagram className="h-3.5 w-3.5" /> ติดต่อ IG {s.shop_handle}
+            </a>
+          ) : (
+            <p className="mt-2 font-medium text-cocoa-500">{s.shop_handle}</p>
+          )
         )}
       </footer>
 

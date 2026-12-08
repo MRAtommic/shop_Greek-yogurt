@@ -8,7 +8,6 @@ import {
   Clock,
   ExternalLink,
   LogOut,
-  Package,
   Settings,
   UtensilsCrossed,
   Volume2,
@@ -18,15 +17,13 @@ import type { OrderRow } from "@/lib/shared";
 import { CLOUD_SYNCED } from "@/lib/clientApi";
 import { api, beep } from "./api";
 import QueueTab from "./QueueTab";
-import PrepTab from "./PrepTab";
 import DashboardTab from "./DashboardTab";
 import { MenuTab, SettingsTab, SlotsTab } from "./ManageTabs";
 
-type Tab = "queue" | "prep" | "slots" | "menu" | "dash" | "settings";
+type Tab = "queue" | "slots" | "menu" | "dash" | "settings";
 
 const TABS: { id: Tab; label: string; Icon: typeof ClipboardList }[] = [
   { id: "queue", label: "คิวออเดอร์", Icon: ClipboardList },
-  { id: "prep", label: "เตรียมวัตถุดิบ", Icon: Package },
   { id: "slots", label: "รอบจัดส่ง", Icon: Clock },
   { id: "menu", label: "เมนู & ของหมด", Icon: UtensilsCrossed },
   { id: "dash", label: "สรุปยอดขาย", Icon: BarChart3 },
@@ -182,7 +179,6 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
           </div>
         )}
         {tab === "queue" && <QueueTab orders={orders} historyOrders={historyOrders} serverOffset={offset} onChange={load} />}
-        {tab === "prep" && <PrepTab orders={orders} />}
         {tab === "slots" && <SlotsTab />}
         {tab === "menu" && <MenuTab />}
         {tab === "dash" && <DashboardTab onChange={load} />}

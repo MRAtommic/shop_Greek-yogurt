@@ -89,7 +89,7 @@ function createSeed(): StoreData {
   const settings: Record<string, string> = {
     shop_name: "กรีกโยเกิร์ต",
     shop_handle: "@yogreek._yogurt",
-    shop_tagline: "โฮมเมด by yogreek._yo",
+    shop_tagline: "โฮมเมดเนื้อแน่น ทำสดใหม่ทุกวัน",
     announcement: "ส่งฟรีทุกหอ · แถมน้ำผึ้ง 1 กระปุก (15 กรัม) ทุกออเดอร์",
     shop_open: "1",
     closed_message: "ร้านพักผ่อนชั่วคราวนะคะ กลับมาเปิดรับออเดอร์เร็วๆ นี้",
@@ -187,6 +187,10 @@ function readLS(): StoreData {
       const parsed = JSON.parse(raw) as StoreData;
       if (parsed.settings?.announcement?.includes("🛵")) {
         parsed.settings.announcement = parsed.settings.announcement.replace(/\s*🛵\s*/g, " · ");
+        localStorage.setItem(LS_KEY, JSON.stringify(parsed));
+      }
+      if (parsed.settings?.shop_tagline === "โฮมเมด by yogreek._yo") {
+        parsed.settings.shop_tagline = "โฮมเมดเนื้อแน่น ทำสดใหม่ทุกวัน";
         localStorage.setItem(LS_KEY, JSON.stringify(parsed));
       }
       return parsed;

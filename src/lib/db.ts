@@ -73,6 +73,8 @@ function init(d: DatabaseSync) {
 
   const count = (d.prepare("SELECT COUNT(*) AS c FROM items").get() as { c: number }).c;
   if (count === 0) seed(d);
+  d.prepare("UPDATE settings SET value = ? WHERE key = 'shop_tagline' AND value = ?")
+    .run("โฮมเมดเนื้อแน่น ทำสดใหม่ทุกวัน", "โฮมเมด by yogreek._yo");
 }
 
 // ---------- settings ----------
@@ -162,7 +164,7 @@ function seed(d: DatabaseSync) {
   const defaults: Record<string, string> = {
     shop_name: "กรีกโยเกิร์ต",
     shop_handle: "@yogreek._yogurt",
-    shop_tagline: "โฮมเมด by yogreek._yo",
+    shop_tagline: "โฮมเมดเนื้อแน่น ทำสดใหม่ทุกวัน",
     announcement: "ส่งฟรีทุกหอ · แถมน้ำผึ้ง 1 กระปุก (15 กรัม) ทุกออเดอร์",
     shop_open: "1",
     closed_message: "ร้านพักผ่อนชั่วคราวนะคะ กลับมาเปิดรับออเดอร์เร็วๆ นี้",
