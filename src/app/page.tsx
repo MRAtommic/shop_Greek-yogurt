@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   Check,
   Clock,
+  Instagram,
   LocateFixed,
   MapPin,
   Minus,
@@ -18,6 +19,7 @@ import {
 import {
   assetPath,
   haversineKm,
+  igUrl,
   money,
   STATUS_LABEL,
   thaiDate,
@@ -319,6 +321,18 @@ export default function Storefront() {
           </a>
           <nav className="flex items-center gap-1 text-xs font-medium text-cocoa-600 sm:gap-1.5 sm:text-sm">
             <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">สั่งเลย</a>
+            {igUrl(s.shop_handle) && (
+              <a
+                href={igUrl(s.shop_handle)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Instagram ร้าน"
+                title={`เปิด IG ${s.shop_handle}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-cocoa-600 hover:bg-cream-200/70 hover:text-caramel-600 sm:h-9 sm:w-9"
+              >
+                <Instagram className="h-4 w-4" />
+              </a>
+            )}
             <button onClick={() => setTrackOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-cream-200/70 sm:px-3.5">
               <span>เช็กออเดอร์</span>
               {myOrders.length > 0 && (
@@ -753,7 +767,17 @@ export default function Storefront() {
 
       <footer className="mx-auto mt-16 max-w-5xl px-4 text-center text-xs text-cocoa-400">
         <p className="font-cute text-sm font-semibold text-cocoa-500">{s.shop_name} · {s.shop_handle}</p>
-        <p className="mt-1">ทำสดใหม่ ส่งเป็นรอบ · ทักถามได้ที่ IG {s.shop_handle}</p>
+        <p className="mt-1">ทำสดใหม่ ส่งเป็นรอบ</p>
+        {igUrl(s.shop_handle) && (
+          <a
+            href={igUrl(s.shop_handle)}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-4 py-1.5 text-xs font-semibold text-cocoa-700 shadow-soft hover:border-caramel-400 hover:text-caramel-600"
+          >
+            <Instagram className="h-3.5 w-3.5" /> ทัก IG {s.shop_handle}
+          </a>
+        )}
       </footer>
 
       {cartCups > 0 && (

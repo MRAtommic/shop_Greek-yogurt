@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, MapPin, Navigation, Phone, Printer, Receipt } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Instagram, MapPin, Navigation, Phone, Printer, Receipt } from "lucide-react";
 import {
   countdownText,
   cupCount,
+  igUrl,
   mapsNav,
   mapsView,
   money,
@@ -279,11 +280,24 @@ export default function QueueTab({
                           <div className="space-y-4">
                             <div className="space-y-2 rounded-2xl border border-cream-300/80 bg-white p-4 text-base">
                               <h4 className="font-cute text-sm font-bold text-cocoa-500">ข้อมูลผู้รับ & จัดส่ง</h4>
-                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                                 <a href={`tel:${o.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-cocoa-800 hover:underline">
                                   <Phone className="h-4 w-4 text-cocoa-500" /> {o.phone}
                                 </a>
-                                {o.contact && <span className="text-cocoa-500">{o.contact_type}: {o.contact}</span>}
+                                {o.contact && (
+                                  o.contact_type === "IG" && igUrl(o.contact) ? (
+                                    <a
+                                      href={igUrl(o.contact)}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-cream-50 px-2.5 py-0.5 font-semibold text-caramel-600 hover:border-caramel-400"
+                                    >
+                                      <Instagram className="h-3.5 w-3.5" /> {o.contact}
+                                    </a>
+                                  ) : (
+                                    <span className="text-cocoa-500">{o.contact_type}: {o.contact}</span>
+                                  )
+                                )}
                               </div>
                               <div className="pt-1 text-base font-semibold text-cocoa-800">{o.dorm}</div>
                               <div className="text-sm text-cocoa-600">จุดนัดรับ: {o.spot}</div>

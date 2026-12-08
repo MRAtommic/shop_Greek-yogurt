@@ -178,6 +178,11 @@ export function assetPath(p: string | null | undefined) {
   return `${base}${p.startsWith("/") ? p : `/${p}`}`;
 }
 
+export function igUrl(handle: string | null | undefined) {
+  const clean = String(handle ?? "").trim().replace(/^@+/, "").split(/[/?#\s]/)[0];
+  return clean ? `https://www.instagram.com/${encodeURIComponent(clean)}/` : "";
+}
+
 export function mapsView(lat: number, lng: number) {
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 }

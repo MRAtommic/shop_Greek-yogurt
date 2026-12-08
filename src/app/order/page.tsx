@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, Copy, Download, Paperclip, Search } from "lucide-react";
+import { Check, Copy, Download, Instagram, Paperclip, Search } from "lucide-react";
 import {
+  igUrl,
   STATUS_FLOW,
   STATUS_LABEL,
   money,
@@ -219,7 +220,14 @@ function OrderInner() {
         {o.note && <KV k="หมายเหตุ" v={o.note} />}
       </div>
 
-      <div className="text-center"><Link href="/" className="btn-soft">← กลับหน้าร้าน</Link></div>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Link href="/" className="btn-soft">← กลับหน้าร้าน</Link>
+        {igUrl(data.shop_handle) && (
+          <a href={igUrl(data.shop_handle)} target="_blank" rel="noreferrer" className="btn-soft">
+            <Instagram className="h-4 w-4" /> ทักร้านทาง IG
+          </a>
+        )}
+      </div>
     </Shell>
   );
 }
