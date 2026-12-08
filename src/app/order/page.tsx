@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Check, Download, Paperclip, Search } from "lucide-react";
 import {
   STATUS_FLOW,
   STATUS_LABEL,
@@ -40,7 +41,7 @@ async function compress(file: File): Promise<string> {
 
 export default function OrderPage() {
   return (
-    <Suspense fallback={<Shell><div className="p-10 text-center font-cute text-caramel-600">กำลังโหลด…</div></Shell>}>
+    <Suspense fallback={<Shell><div className="p-10 text-center font-cute text-cocoa-500">กำลังโหลด…</div></Shell>}>
       <OrderInner />
     </Suspense>
   );
@@ -98,13 +99,13 @@ function OrderInner() {
     return (
       <Shell>
         <div className="card p-10 text-center">
-          <div className="mb-2 text-4xl">🔍</div>
+          <Search className="mx-auto mb-3 h-8 w-8 text-cocoa-400" />
           <p className="font-cute text-lg font-semibold">ไม่พบออเดอร์ {code}</p>
           <Link href="/" className="btn-primary mt-5">กลับหน้าร้าน</Link>
         </div>
       </Shell>
     );
-  if (!data) return <Shell><div className="p-10 text-center font-cute text-caramel-600">กำลังโหลด…</div></Shell>;
+  if (!data) return <Shell><div className="p-10 text-center font-cute text-cocoa-500">กำลังโหลด…</div></Shell>;
 
   const o = data.order;
   const cancelled = o.status === "cancelled";
@@ -134,7 +135,7 @@ function OrderInner() {
               {STATUS_FLOW.map((st, i) => (
                 <li key={st} className="flex flex-1 flex-col items-center text-center">
                   <span className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${i <= stepIdx ? "bg-sage-600 text-white" : "bg-cream-200 text-cocoa-400"} ${i === stepIdx ? "ring-4 ring-sage-100" : ""}`}>
-                    {i < stepIdx ? "✓" : i + 1}
+                    {i < stepIdx ? <Check className="h-3.5 w-3.5" /> : i + 1}
                   </span>
                   <span className={`mt-1.5 text-[11px] leading-tight ${i <= stepIdx ? "font-semibold text-sage-700" : "text-cocoa-400"}`}>{STATUS_LABEL[st]}</span>
                 </li>
@@ -155,17 +156,20 @@ function OrderInner() {
             <p className="mt-3 font-cute text-4xl font-bold text-caramel-600">{money(o.total)}</p>
             <p className="text-xs text-cocoa-400">ยอดถูกล็อกใน QR แล้ว สแกนแล้วโอนได้เลย</p>
             <p className="mt-2 text-sm text-cocoa-500">{data.promptpay_name} · {data.promptpay_id_masked}</p>
-            <button onClick={downloadQr} className="btn-soft btn-sm mt-3">⬇ บันทึกรูป QR</button>
+            <button onClick={downloadQr} className="btn-soft btn-sm mt-3">
+              <Download className="h-3.5 w-3.5" /> บันทึกรูป QR
+            </button>
 
             <div className="mt-5 border-t border-dashed border-cream-300 pt-5">
-              <p className="mb-3 font-cute font-semibold">{o.has_slip ? "ส่งสลิปแล้ว — รอร้านตรวจสอบ ✨" : "โอนเสร็จแล้ว แนบสลิปตรงนี้เลย"}</p>
+              <p className="mb-3 font-cute font-semibold">{o.has_slip ? "ส่งสลิปแล้ว — รอร้านตรวจสอบ" : "โอนเสร็จแล้ว แนบสลิปตรงนี้เลย"}</p>
               {(preview || o.has_slip) && preview && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={preview} alt="slip" className="mx-auto mb-3 max-h-56 rounded-xl border border-cream-300" />
               )}
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
               <button onClick={() => fileRef.current?.click()} disabled={uploading} className={o.has_slip ? "btn-soft" : "btn-primary"}>
-                {uploading ? "กำลังส่ง…" : o.has_slip ? "ส่งสลิปใหม่" : "📎 แนบสลิปการโอน"}
+                <Paperclip className="h-4 w-4" />
+                {uploading ? "กำลังส่ง…" : o.has_slip ? "ส่งสลิปใหม่" : "แนบสลิปการโอน"}
               </button>
               {msg && <p className="mt-2 text-xs text-berry-700">{msg}</p>}
             </div>
@@ -208,11 +212,11 @@ function OrderInner() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-grid min-h-screen">
-      <header className="border-b border-cream-300/70 bg-cream-100/95">
+    <div className="min-h-screen bg-cream-100">
+      <header className="border-b border-cream-300/70 bg-cream-50/95">
         <div className="mx-auto flex max-w-xl items-center gap-2.5 px-4 py-3">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 text-lg">🥣</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 font-cute text-sm font-bold text-white">Y</span>
             <span className="font-cute text-lg font-bold text-cocoa-800">กรีกโยเกิร์ต</span>
           </Link>
         </div>
@@ -239,9 +243,9 @@ function statusHint(s: string) {
     case "awaiting_payment": return "สแกน QR เพื่อโอนเงิน แล้วแนบสลิปด้านล่างนะคะ";
     case "slip_review": return "ร้านกำลังตรวจสอบสลิปของคุณ";
     case "queued": return "ชำระเงินเรียบร้อย ร้านรับออเดอร์แล้ว รอคิวทำค่ะ";
-    case "making": return "กำลังทำกรีกโยเกิร์ตให้อยู่นะคะ 🥣";
-    case "ready": return "เตรียมเสร็จแล้ว รอไรเดอร์ออกส่งตามรอบ 🛵";
-    case "delivered": return "ส่งเรียบร้อย ขอบคุณที่อุดหนุนนะคะ 💛";
+    case "making": return "กำลังทำกรีกโยเกิร์ตให้อยู่นะคะ";
+    case "ready": return "เตรียมเสร็จแล้ว รอไรเดอร์ออกส่งตามรอบ";
+    case "delivered": return "ส่งเรียบร้อย ขอบคุณที่อุดหนุนนะคะ";
     default: return "";
   }
 }

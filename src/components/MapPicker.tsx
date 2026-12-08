@@ -20,13 +20,14 @@ type Props = {
   markers?: { name: string; lat: number; lng: number }[];
 };
 
-const pinHtml = (color: string, emoji?: string) => `
-<div style="position:relative;width:34px;height:44px">
-  <svg viewBox="0 0 34 44" width="34" height="44" style="filter:drop-shadow(0 3px 3px rgba(74,47,30,.35))">
-    <path d="M17 1C8.7 1 2 7.6 2 15.8 2 26.5 17 43 17 43s15-16.5 15-27.2C32 7.6 25.3 1 17 1z" fill="${color}" stroke="#fff" stroke-width="2.5"/>
-    <circle cx="17" cy="16" r="8" fill="#fff"/>
+const pinHtml = (color: string, kind: "drop" | "shop" = "drop") => `
+<div style="position:relative;width:32px;height:42px">
+  <svg viewBox="0 0 32 42" width="32" height="42" style="filter:drop-shadow(0 3px 4px rgba(74,47,30,.28))">
+    <path d="M16 1C8.3 1 2 7.2 2 15c0 10.2 14 25.5 14 25.5S30 25.2 30 15C30 7.2 23.7 1 16 1z" fill="${color}" stroke="#fff" stroke-width="2.5"/>
+    ${kind === "shop"
+      ? `<path d="M10.5 15.5L16 11l5.5 4.5v5h-3.5v-3.5h-4v3.5h-3.5z" fill="#fff"/>`
+      : `<circle cx="16" cy="15" r="5" fill="#fff"/>`}
   </svg>
-  <div style="position:absolute;top:7px;left:0;width:34px;text-align:center;font-size:15px;line-height:18px">${emoji ?? "🥣"}</div>
 </div>`;
 
 export default function MapPicker({ center, value, onChange, circle, flyTo, height = 320, shopPin, markers }: Props) {
@@ -111,14 +112,14 @@ export default function MapPicker({ center, value, onChange, circle, flyTo, heig
     if (shopPin) {
       L.marker([shopPin.lat, shopPin.lng], {
         interactive: false,
-        icon: L.divIcon({ className: "yg-pin", html: pinHtml("#456f52", "🏠"), iconSize: [34, 44], iconAnchor: [17, 43] }),
+        icon: L.divIcon({ className: "yg-pin", html: pinHtml("#456f52", "shop"), iconSize: [32, 42], iconAnchor: [16, 41] }),
       }).addTo(lg);
     }
     (markers ?? []).forEach((d) => {
       const mk = L.marker([d.lat, d.lng], {
         icon: L.divIcon({
           className: "yg-pin",
-          html: `<div style="background:#fff;border:2px solid #ebb042;border-radius:999px;padding:2px 8px;font:600 11px var(--font-anuphan),sans-serif;color:#4a2f1e;white-space:nowrap;box-shadow:0 2px 6px rgba(74,47,30,.2)">🏢 ${d.name}</div>`,
+          html: `<div style="background:#fff;border:1.5px solid #d99626;border-radius:999px;padding:3px 10px;font:600 11px var(--font-anuphan),sans-serif;color:#4a2f1e;white-space:nowrap;box-shadow:0 2px 8px rgba(74,47,30,.14)">${d.name}</div>`,
           iconSize: [0, 0],
           iconAnchor: [0, 10],
         }),

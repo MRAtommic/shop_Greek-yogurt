@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { addDays, thaiDate, type Dorm, type Item, type ItemKind } from "@/lib/shared";
 import type { LatLng } from "@/components/MapPicker";
 import { api } from "./api";
@@ -67,7 +68,9 @@ export function SlotsTab() {
               <button title="ลบรอบ" onClick={async () => {
                 const r = await api("/api/admin/slots?id=" + s.id, "DELETE");
                 if (!r.ok) alert(r.data.error); load();
-              }} className="px-1.5 text-berry-600">✕</button>
+              }} className="px-1.5 text-berry-600">
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
         </div>
@@ -93,10 +96,10 @@ export function SlotsTab() {
 
 /* ============================ MENU ============================ */
 const KIND_META: { kind: ItemKind; title: string; hasPrice: boolean }[] = [
-  { kind: "size", title: "🥣 ไซส์ & ราคา", hasPrice: true },
-  { kind: "fruit", title: "🍓 ผลไม้", hasPrice: false },
-  { kind: "granola", title: "🍪 กราโนล่า", hasPrice: false },
-  { kind: "addon", title: "➕ Add-on", hasPrice: true },
+  { kind: "size", title: "ไซส์ & ราคา", hasPrice: true },
+  { kind: "fruit", title: "ผลไม้", hasPrice: false },
+  { kind: "granola", title: "กราโนล่า", hasPrice: false },
+  { kind: "addon", title: "Add-on", hasPrice: true },
 ];
 
 export function MenuTab() {
@@ -109,7 +112,7 @@ export function MenuTab() {
 
   return (
     <div className="space-y-5">
-      <p className="text-xs text-cocoa-400">กด &quot;พร้อมขาย / หมด&quot; เพื่อปิดของที่หมดชั่วคราว (ลูกค้าจะกดเลือกไม่ได้ทันที) · แก้ชื่อ/ราคาแล้วกดออกจากช่องเพื่อบันทึก</p>
+      <p className="text-xs text-cocoa-400">กด &quot;พร้อมขาย / หมดชั่วคราว&quot; เพื่อปิดของที่หมดชั่วคราว (ลูกค้าจะกดเลือกไม่ได้ทันที) · แก้ชื่อหรือราคาแล้วคลิกออกเพื่อบันทึก</p>
       {KIND_META.map((k) => (
         <div key={k.kind} className="card p-5">
           <h3 className="mb-3 font-cute text-lg font-semibold">{k.title}</h3>
@@ -126,14 +129,12 @@ export function MenuTab() {
 function ItemRow({ item, showPrice, onDone }: { item: Item; showPrice: boolean; onDone: () => void }) {
   const [name, setName] = useState(item.name);
   const [price, setPrice] = useState(String(item.price));
-  const [emoji, setEmoji] = useState(item.emoji);
   const save = async (patch: Partial<Item> = {}) => {
-    await api("/api/admin/items", "PUT", { id: item.id, name, price: Number(price) || 0, emoji, ...patch });
+    await api("/api/admin/items", "PUT", { id: item.id, name, price: Number(price) || 0, ...patch });
     onDone();
   };
   return (
     <div className={`flex flex-wrap items-center gap-2 rounded-2xl border border-cream-300 p-2 ${item.available ? "bg-cream-50" : "bg-cream-200/60"}`}>
-      <input className="field !w-14 text-center" value={emoji} onChange={(e) => setEmoji(e.target.value)} onBlur={() => save()} maxLength={4} />
       <input className="field !w-auto min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => save()} />
       {showPrice && (
         <div className="flex items-center gap-1"><input className="field !w-20 text-right" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} onBlur={() => save()} /><span className="text-sm text-cocoa-400">฿</span></div>
@@ -141,7 +142,9 @@ function ItemRow({ item, showPrice, onDone }: { item: Item; showPrice: boolean; 
       <button onClick={() => save({ available: item.available ? 0 : 1 })} className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${item.available ? "bg-sage-600 text-white" : "bg-berry-600 text-white"}`}>
         {item.available ? "พร้อมขาย" : "หมดชั่วคราว"}
       </button>
-      <button onClick={async () => { if (confirm(`ลบ "${item.name}" ออกจากเมนู?`)) { await api("/api/admin/items?id=" + item.id, "DELETE"); onDone(); } }} className="px-2 text-berry-600">✕</button>
+      <button onClick={async () => { if (confirm(`ลบ "${item.name}" ออกจากเมนู?`)) { await api("/api/admin/items?id=" + item.id, "DELETE"); onDone(); } }} className="px-2 text-berry-600">
+        <X className="h-4 w-4" />
+      </button>
     </div>
   );
 }
@@ -149,12 +152,10 @@ function ItemRow({ item, showPrice, onDone }: { item: Item; showPrice: boolean; 
 function NewItem({ kind, showPrice, onDone }: { kind: ItemKind; showPrice: boolean; onDone: () => void }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [emoji, setEmoji] = useState("");
   const [grams, setGrams] = useState("");
   const [pickFrom, setPickFrom] = useState("");
   return (
     <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-dashed border-cream-300 pt-4">
-      <div><label className="label">อิโมจิ</label><input className="field !w-16 text-center" value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={4} /></div>
       <div className="min-w-40 flex-1"><label className="label">ชื่อใหม่</label><input className="field" value={name} onChange={(e) => setName(e.target.value)} /></div>
       {showPrice && <div><label className="label">ราคา</label><input className="field !w-24" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} /></div>}
       {kind === "size" && <div><label className="label">กรีก (กรัม)</label><input className="field !w-24" inputMode="numeric" value={grams} onChange={(e) => setGrams(e.target.value.replace(/\D/g, ""))} /></div>}
@@ -163,8 +164,8 @@ function NewItem({ kind, showPrice, onDone }: { kind: ItemKind; showPrice: boole
           <select className="field" value={pickFrom} onChange={(e) => setPickFrom(e.target.value)}><option value="">ไม่ต้องเลือก</option><option value="granola">เลือกกราโนล่า</option><option value="fruit">เลือกผลไม้</option></select></div>
       )}
       <button className="btn-primary" disabled={!name.trim()} onClick={async () => {
-        await api("/api/admin/items", "POST", { kind, name, emoji, price: Number(price) || 0, grams: grams ? Number(grams) : null, pick_from: pickFrom || null });
-        setName(""); setPrice(""); setEmoji(""); setGrams(""); setPickFrom(""); onDone();
+        await api("/api/admin/items", "POST", { kind, name, emoji: "", price: Number(price) || 0, grams: grams ? Number(grams) : null, pick_from: pickFrom || null });
+        setName(""); setPrice(""); setGrams(""); setPickFrom(""); onDone();
       }}>+ เพิ่ม</button>
     </div>
   );
@@ -197,14 +198,14 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
   async function save() {
     setMsg("");
     const r = await api("/api/admin/settings", "PUT", { ...s, dorms: JSON.stringify(dorms), new_pin: newPin || undefined });
-    setMsg(r.ok ? "บันทึกแล้ว ✓" : r.data.error ?? "บันทึกไม่สำเร็จ");
+    setMsg(r.ok ? "บันทึกแล้ว" : r.data.error ?? "บันทึกไม่สำเร็จ");
     if (r.ok) { setNewPin(""); onSaved(); }
   }
 
   return (
     <div className="space-y-5">
       <div className="card p-5">
-        <h3 className="mb-4 font-cute text-lg font-semibold">🏪 ข้อมูลร้าน</h3>
+        <h3 className="mb-4 font-cute text-lg font-semibold">ข้อมูลร้าน</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <F l="ชื่อร้าน" v={s.shop_name} on={(v) => set("shop_name", v)} />
           <F l="IG / แฮนเดิล" v={s.shop_handle} on={(v) => set("shop_handle", v)} />
@@ -216,7 +217,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
       </div>
 
       <div className="card p-5">
-        <h3 className="mb-1 font-cute text-lg font-semibold">💳 พร้อมเพย์รับเงิน</h3>
+        <h3 className="mb-1 font-cute text-lg font-semibold">พร้อมเพย์รับเงิน</h3>
         <p className="mb-4 text-xs text-cocoa-400">QR ที่ลูกค้าเห็นจะล็อกยอดตามออเดอร์ และโอนเข้าบัญชีนี้ — ตรวจเลขให้ถูกต้องก่อนเปิดขายนะคะ</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <F l="เบอร์พร้อมเพย์ (10 หลัก) หรือเลขบัตรประชาชน (13 หลัก)" v={s.promptpay_id} on={(v) => set("promptpay_id", v)} />
@@ -225,12 +226,12 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
       </div>
 
       <div className="card p-5">
-        <h3 className="mb-1 font-cute text-lg font-semibold">🛵 พื้นที่จัดส่ง & หอพัก</h3>
+        <h3 className="mb-1 font-cute text-lg font-semibold">พื้นที่จัดส่ง & หอพัก</h3>
         <p className="mb-3 text-xs text-cocoa-400">แตะแผนที่เพื่อเลือกจุด จากนั้นกดตั้งเป็นพิกัดร้าน หรือเพิ่มเป็นหอพักได้</p>
         <MapPicker center={center} value={pin} onChange={setPin} flyTo={fly}
           circle={{ ...center, radiusKm: Number(s.radius_km) }} shopPin={center} markers={dorms} />
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <button className="btn-sage btn-sm" disabled={!pin} onClick={() => { set("lat", String(pin!.lat.toFixed(6))); set("lng", String(pin!.lng.toFixed(6))); }}>🏠 ตั้งจุดที่ปักเป็นพิกัดร้าน</button>
+          <button className="btn-sage btn-sm" disabled={!pin} onClick={() => { set("lat", String(pin!.lat.toFixed(6))); set("lng", String(pin!.lng.toFixed(6))); }}>ตั้งจุดที่ปักเป็นพิกัดร้าน</button>
           <div className="flex items-center gap-2"><label className="label !mb-0">รัศมีส่ง (กม.)</label><input className="field !w-24" value={s.radius_km} onChange={(e) => set("radius_km", e.target.value.replace(/[^\d.]/g, ""))} /><span className="text-xs text-cocoa-400">0 = ไม่จำกัด</span></div>
         </div>
         <div className="mt-5 border-t border-dashed border-cream-300 pt-4">
@@ -241,7 +242,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
               <div key={i} className="flex items-center gap-2 rounded-2xl border border-cream-300 bg-cream-50 p-2">
                 <input className="field !w-auto flex-1" value={d.name} onChange={(e) => setDorms((c) => c.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
                 <button className="btn-soft btn-sm" onClick={() => setFly({ lat: d.lat, lng: d.lng, n: Date.now() })}>ดูบนแผนที่</button>
-                <button className="px-2 text-berry-600" onClick={() => setDorms((c) => c.filter((_, j) => j !== i))}>✕</button>
+                <button className="px-2 text-berry-600" onClick={() => setDorms((c) => c.filter((_, j) => j !== i))}><X className="h-4 w-4" /></button>
               </div>
             ))}
           </div>
@@ -253,7 +254,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
       </div>
 
       <div className="card p-5">
-        <h3 className="mb-3 font-cute text-lg font-semibold">🔐 PIN เข้าหลังบ้าน</h3>
+        <h3 className="mb-3 font-cute text-lg font-semibold">PIN เข้าหลังบ้าน</h3>
         <div className="max-w-xs"><F l="ตั้ง PIN ใหม่ (ตัวเลข 4-12 หลัก, เว้นว่างถ้าไม่เปลี่ยน)" v={newPin} on={(v) => setNewPin(v.replace(/\D/g, ""))} /></div>
       </div>
 

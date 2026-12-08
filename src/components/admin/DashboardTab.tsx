@@ -30,8 +30,8 @@ export default function DashboardTab({ onChange }: { onChange: () => void }) {
   return (
     <div className="space-y-5">
       {s.demoCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-dashed border-honey-400 bg-honey-50 p-4 text-sm">
-          <span className="font-medium text-honey-600">🧪 มีออเดอร์ตัวอย่าง {s.demoCount} รายการ (ไม่นับในยอดขาย)</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-dashed border-honey-400 bg-honey-50 p-4 text-sm">
+          <span className="font-medium text-honey-600">มีออเดอร์ตัวอย่าง {s.demoCount} รายการ (ไม่นับรวมในยอดขาย)</span>
           <button className="btn-danger btn-sm" onClick={async () => {
             if (!confirm("ลบออเดอร์ตัวอย่างและรอบเวลาตัวอย่างทั้งหมด?")) return;
             await api("/api/admin/clear-demo", "POST"); await load(); onChange();
@@ -59,9 +59,9 @@ export default function DashboardTab({ onChange }: { onChange: () => void }) {
       </div>
 
       <div className="grid gap-5 md:grid-cols-3">
-        <Rank t="🍓 ผลไม้ขายดี (เดือนนี้)" rows={s.topFruit} unit="ที่" />
-        <Rank t="🍪 กราโนล่าขายดี" rows={s.topGranola} unit="ที่" />
-        <Rank t="🥣 ไซส์" rows={s.sizes} unit="ถ้วย" />
+        <Rank t="ผลไม้ขายดี (เดือนนี้)" rows={s.topFruit} unit="ที่" />
+        <Rank t="กราโนล่าขายดี" rows={s.topGranola} unit="ที่" />
+        <Rank t="ไซส์" rows={s.sizes} unit="ถ้วย" />
       </div>
     </div>
   );
@@ -102,7 +102,7 @@ export function HistoryTab() {
   return (
     <div className="card overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-cream-100 text-xs text-cocoa-400"><tr><th className="px-4 py-2">รอบส่ง</th><th className="px-2 py-2">รหัส</th><th className="px-2 py-2">ลูกค้า</th><th className="px-2 py-2">ถ้วย</th><th className="px-2 py-2 text-right">ยอด</th><th className="px-4 py-2">สถานะ</th></tr></thead>
+        <thead className="bg-cream-100 text-xs text-cocoa-400"><tr><th className="px-4 py-2.5">รอบส่ง</th><th className="px-2 py-2.5">รหัส</th><th className="px-2 py-2.5">ลูกค้า</th><th className="px-2 py-2.5">ถ้วย</th><th className="px-2 py-2.5 text-right">ยอด</th><th className="px-4 py-2.5">สถานะ</th></tr></thead>
         <tbody className="divide-y divide-cream-200">
           {orders.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-cocoa-400">ยังไม่มีประวัติ (14 วันล่าสุด)</td></tr>}
           {orders.map((o) => (

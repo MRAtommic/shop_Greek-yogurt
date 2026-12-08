@@ -29,7 +29,6 @@ function add(a: Agg, o: OrderRow) {
 }
 
 export default function PrepTab({ orders }: { orders: OrderRow[] }) {
-  // ingredients needed for orders that are paid/being checked and not yet ready
   const prep = orders.filter((o) => ["slip_review", "queued", "making"].includes(o.status));
 
   const { groups, total } = useMemo(() => {
@@ -45,7 +44,7 @@ export default function PrepTab({ orders }: { orders: OrderRow[] }) {
   }, [prep]);
 
   if (!groups.length)
-    return <div className="card p-12 text-center text-cocoa-400"><div className="mb-2 text-5xl">🧺</div>ยังไม่มีวัตถุดิบที่ต้องเตรียม</div>;
+    return <div className="card p-12 text-center text-cocoa-400">ยังไม่มีวัตถุดิบที่ต้องเตรียม</div>;
 
   const today = bkk().date;
   return (
@@ -68,18 +67,18 @@ function Card({ title, sub, agg, highlight }: { title: string; sub: string; agg:
         <div className="text-right text-sm font-semibold">{agg.orders} ออเดอร์<br />{agg.cups} ถ้วย</div>
       </div>
       <div className="grid gap-4 p-5 text-sm sm:grid-cols-2">
-        <Block t="🥣 ถ้วย / กรีกโยเกิร์ต">
+        <Block t="ถ้วย / กรีกโยเกิร์ต">
           {list(agg.sizes).map(([n, c]) => <Li key={n} k={n} v={`${c} ถ้วย`} />)}
           <Li k="กรีกรวม" v={`${(agg.yogurtG / 1000).toFixed(2)} กก. (${agg.yogurtG} ก.)`} />
           <Li k="น้ำผึ้ง" v={`${agg.cups} กระปุก`} />
         </Block>
-        <Block t="🍓 ผลไม้ (จำนวนที่ใส่)">
+        <Block t="ผลไม้ (จำนวนที่ใส่)">
           {list(agg.fruits).map(([n, c]) => <Li key={n} k={n} v={`${c} ที่`} />)}
         </Block>
-        <Block t="🍪 กราโนล่า">
+        <Block t="กราโนล่า">
           {list(agg.granola).map(([n, c]) => <Li key={n} k={n} v={`${c} ที่`} />)}
         </Block>
-        <Block t="🏢 แยกตามหอ">
+        <Block t="แยกตามหอพัก">
           {list(agg.dorms).map(([n, c]) => <Li key={n} k={n} v={`${c} ถ้วย`} />)}
         </Block>
       </div>

@@ -6,6 +6,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Check,
+  Clock,
+  LocateFixed,
+  MapPin,
+  Minus,
+  Plus,
+  ShoppingBag,
+  User,
+} from "lucide-react";
+import {
   assetPath,
   haversineKm,
   money,
@@ -36,6 +46,17 @@ type MenuData = {
 const CART_KEY = "yg_cart_v1";
 const PROFILE_KEY = "yg_profile_v1";
 const LAST_ORDER_KEY = "yg_last_order_v1";
+
+// Subtle natural color dots for fruits (replaces cartoon emojis)
+const FRUIT_DOT: Record<string, string> = {
+  บลูเบอร์รี่: "#4A568C",
+  สตรอว์เบอร์รี่: "#C94A4A",
+  องุ่นไชมัสเคส: "#7EAB55",
+  กล้วย: "#E5C14B",
+  กีวี่: "#6E9A42",
+  แอปเปิ้ล: "#BA3B3B",
+  ส้ม: "#E28733",
+};
 
 export default function Storefront() {
   const router = useRouter();
@@ -149,7 +170,7 @@ export default function Storefront() {
   }
   function toggleDup(v: boolean) {
     setDup(v);
-    if (!v) setFruitCount({}); // switching back to unique-only: restart picking
+    if (!v) setFruitCount({});
   }
 
   function addToCart() {
@@ -208,7 +229,7 @@ export default function Storefront() {
     if (!/^0\d{8,9}$/.test(phone.replace(/[\s-]/g, ""))) return setErr("เบอร์โทรไม่ถูกต้อง (เช่น 0812345678)");
     if (!dormName.trim()) return setErr("ระบุชื่อหอพัก/สถานที่ด้วยนะคะ");
     if (!spot.trim()) return setErr("ระบุจุดนัดรับ/เลขห้องด้วยนะคะ");
-    if (!pin) return setErr("ปักหมุดที่อยู่จัดส่งบนแผนที่ด้วยนะคะ 📍");
+    if (!pin) return setErr("ปักหมุดที่อยู่จัดส่งบนแผนที่ด้วยนะคะ");
     if (outOfArea) return setErr("ตำแหน่งนี้อยู่นอกพื้นที่จัดส่งค่ะ");
     setSubmitting(true);
     try {
@@ -235,8 +256,8 @@ export default function Storefront() {
   if (loadErr) return <div className="p-10 text-center text-berry-700">{loadErr}</div>;
   if (!menu)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-grid">
-        <div className="font-cute text-lg text-caramel-600">กำลังเตรียมเมนู…</div>
+      <div className="flex min-h-screen items-center justify-center bg-cream-100">
+        <div className="font-cute text-base text-cocoa-500">กำลังโหลดเมนู…</div>
       </div>
     );
 
@@ -244,24 +265,29 @@ export default function Storefront() {
   const closed = !s.shop_open;
 
   return (
-    <div className="bg-grid min-h-screen pb-28">
+    <div className="min-h-screen bg-cream-100 pb-28">
       {/* top bar */}
-      <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-100/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-50/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <a href="#" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 text-lg shadow-soft">🥣</span>
-            <span className="font-cute text-lg font-bold leading-none text-cocoa-800">
-              {s.shop_name}
-              <span className="block text-[10px] font-medium tracking-wide text-cocoa-400">{s.shop_handle}</span>
+          <a href="#" className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-caramel-500 font-cute text-sm font-bold text-white shadow-soft">
+              Y
+            </span>
+            <span className="leading-none">
+              <span className="block font-cute text-base font-bold text-cocoa-800">{s.shop_name}</span>
+              <span className="mt-0.5 block text-[11px] text-cocoa-400">{s.shop_handle}</span>
             </span>
           </a>
-          <nav className="flex items-center gap-1.5 text-sm font-medium text-cocoa-500">
-            <a href="#build" className="hidden rounded-full px-3 py-1.5 hover:bg-cream-200 sm:inline-block">สั่งเลย</a>
-            <button onClick={() => setTrackOpen((v) => !v)} className="rounded-full px-3 py-1.5 hover:bg-cream-200">เช็กออเดอร์</button>
-            <a href="#cart" className="relative rounded-full bg-white px-3.5 py-1.5 shadow-soft hover:bg-cream-50">
-              ตะกร้า
+          <nav className="flex items-center gap-1.5 text-sm font-medium text-cocoa-600">
+            <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">สั่งเลย</a>
+            <button onClick={() => setTrackOpen((v) => !v)} className="rounded-full px-3.5 py-1.5 hover:bg-cream-200/70">
+              เช็กออเดอร์
+            </button>
+            <a href="#cart" className="relative inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-1.5 text-cocoa-700 shadow-soft hover:bg-cream-50">
+              <ShoppingBag className="h-4 w-4 text-caramel-500" />
+              <span>ตะกร้า</span>
               {cartCups > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-caramel-500 px-1 text-[11px] font-bold text-white">
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-caramel-500 px-1 text-[11px] font-bold text-white">
                   {cartCups}
                 </span>
               )}
@@ -271,7 +297,7 @@ export default function Storefront() {
       </header>
 
       {trackOpen && (
-        <div className="border-b border-cream-300 bg-white/95 px-4 py-3 shadow-soft">
+        <div className="border-b border-cream-300 bg-white px-4 py-3 shadow-soft">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -281,8 +307,8 @@ export default function Storefront() {
             className="mx-auto flex max-w-5xl flex-wrap items-center justify-end gap-2"
           >
             {lastOrder && (
-              <Link href={`/order?code=${lastOrder}`} className="rounded-full bg-honey-50 px-3 py-1.5 text-xs font-semibold text-honey-600 hover:bg-honey-100">
-                ออเดอร์ล่าสุด: {lastOrder} →
+              <Link href={`/order?code=${lastOrder}`} className="rounded-full bg-cream-100 px-3 py-1.5 text-xs font-semibold text-caramel-600 hover:bg-cream-200">
+                ออเดอร์ล่าสุด: {lastOrder}
               </Link>
             )}
             <input
@@ -297,67 +323,78 @@ export default function Storefront() {
       )}
 
       {/* hero */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-honey-100/80" />
-        <div className="pointer-events-none absolute -right-10 top-24 h-40 w-40 rounded-full bg-caramel-100/70" />
-        <div className="relative mx-auto grid max-w-5xl items-center gap-8 px-4 pb-10 pt-10 md:grid-cols-2 md:pt-14">
+      <section className="border-b border-cream-300/60 bg-cream-50/60">
+        <div className="mx-auto grid max-w-5xl items-center gap-10 px-4 py-10 md:grid-cols-[1.05fr_0.95fr] md:py-14">
           <div>
-            <span className="sticker mb-4">🐝 ส่งฟรีทุกหอ</span>
-            <h1 className="font-cute text-5xl font-bold leading-[1.1] text-cocoa-800 md:text-6xl">
+            <p className="text-xs font-semibold tracking-[0.14em] text-caramel-600 uppercase">
+              {s.shop_tagline} · {s.shop_handle}
+            </p>
+            <h1 className="mt-2 font-cute text-4xl font-bold leading-tight text-cocoa-800 md:text-5xl">
               {s.shop_name}
             </h1>
-            <p className="mt-1 inline-block rounded-full bg-caramel-500 px-4 py-1 font-cute text-base font-semibold text-white">
-              {s.shop_tagline}
-            </p>
-            <p className="mt-5 max-w-md text-[15px] leading-relaxed text-cocoa-500">
-              เลือกผลไม้ได้ {need} อย่าง กราโนล่า 1 อย่าง ทำสดใหม่ทุกถ้วย
-              แล้วเลือกรอบส่งที่สะดวกได้เลย — แถมน้ำผึ้งให้ทุกออเดอร์ 🍯
+            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-cocoa-500">
+              เลือกผลไม้สด {need} อย่าง กราโนล่า 1 อย่าง ทำสดใหม่ตามรอบจัดส่ง
+              พร้อมแถมน้ำผึ้งให้ทุกถ้วย
             </p>
             {s.announcement && (
-              <div className="mt-5 rounded-2xl border-2 border-dashed border-honey-400/70 bg-honey-50 px-4 py-3 text-sm font-medium text-honey-600">
-                📣 {s.announcement}
-              </div>
+              <p className="mt-4 inline-block rounded-2xl border border-cream-300 bg-white px-4 py-2 text-xs font-medium text-cocoa-600">
+                {s.announcement}
+              </p>
             )}
-            <a href="#build" className="btn-primary mt-6 !px-7 !py-3 !text-base">เริ่มสั่งกรีกโยเกิร์ต</a>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <a href="#build" className="btn-primary !px-7 !py-3 !text-base">เลือกเมนูสั่งเลย</a>
+              <span className="text-xs text-cocoa-400">Size S 59฿ · Size M 79฿</span>
+            </div>
           </div>
-          <div className="relative">
-            <div className="overflow-hidden rounded-[2.2rem] border-4 border-white shadow-float md:rotate-2">
-              <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={376} height={230} priority className="h-auto w-full" />
+          <div>
+            <div className="overflow-hidden rounded-[2rem] border-4 border-white shadow-card">
+              <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={376} height={230} priority className="h-auto w-full object-cover" />
             </div>
           </div>
         </div>
       </section>
 
       {closed && (
-        <div className="mx-auto max-w-5xl px-4">
-          <div className="rounded-3xl bg-berry-50 p-5 text-center font-medium text-berry-700">😴 {s.closed_message}</div>
+        <div className="mx-auto mt-6 max-w-5xl px-4">
+          <div className="rounded-2xl border border-berry-100 bg-berry-50 p-4 text-center text-sm font-medium text-berry-700">{s.closed_message}</div>
         </div>
       )}
 
       {/* builder */}
-      <section id="build" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-6">
-        <div className="mb-5 flex items-end justify-between">
-          <h2 className="font-cute text-3xl font-bold text-cocoa-800">ทำถ้วยของคุณ</h2>
-          <span className="hidden text-sm text-cocoa-400 sm:block">4 ขั้นตอนง่ายๆ</span>
+      <section id="build" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-10">
+        <div className="mb-5 flex items-baseline justify-between">
+          <h2 className="font-cute text-2xl font-bold text-cocoa-800 md:text-3xl">จัดถ้วยของคุณ</h2>
+          <span className="text-xs text-cocoa-400">เลือกครบแล้วกดใส่ตะกร้า</span>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
           <div className="space-y-5">
             {/* step 1 */}
             <div className="card p-5">
-              <div className="mb-4 flex items-center gap-2"><span className="step-tag">STEP 1</span><h3 className="font-cute text-lg font-semibold">เลือกไซส์</h3></div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="mb-4 flex items-center gap-2.5">
+                <span className="text-xs font-bold tracking-wider text-caramel-600">01</span>
+                <h3 className="font-cute text-lg font-semibold">เลือกขนาดถ้วย</h3>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
                 {sizes.map((z) => {
                   const on = sizeId === z.id;
                   return (
                     <button key={z.id} disabled={!z.available} onClick={() => setSizeId(z.id)}
-                      className={`relative overflow-hidden rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${on ? "border-caramel-500 bg-caramel-50" : "border-cream-300 bg-cream-50 hover:border-caramel-400/60"} ${!z.available ? "opacity-50" : ""}`}>
-                      {z.image && <Image src={assetPath(z.image)} alt={z.name} width={96} height={98} className="mx-auto mb-2 h-24 w-24 rounded-xl object-cover" />}
-                      <div className="font-cute text-lg font-bold">{z.name}</div>
-                      <div className="text-xs text-cocoa-400">กรีก {z.grams} กรัม</div>
-                      <div className="mt-1 font-cute text-xl font-bold text-caramel-600">{z.price}฿</div>
-                      {on && <span className="pop absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-caramel-500 text-xs text-white">✓</span>}
-                      {!z.available && <span className="absolute left-2 top-2 rounded-full bg-berry-600 px-2 py-0.5 text-[10px] font-bold text-white">หมด</span>}
+                      className={`relative flex items-center gap-4 rounded-2xl border-2 p-3 text-left transition active:scale-[0.99] ${on ? "border-caramel-500 bg-caramel-50/70" : "border-cream-300 bg-cream-50/50 hover:border-caramel-400/60"} ${!z.available ? "opacity-50" : ""}`}>
+                      {z.image && (
+                        <Image src={assetPath(z.image)} alt={z.name} width={80} height={80} className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-cute text-lg font-bold text-cocoa-800">{z.name}</div>
+                        <div className="text-xs text-cocoa-400">กรีก {z.grams} กรัม</div>
+                        <div className="mt-1 font-cute text-xl font-bold text-caramel-600">{z.price}฿</div>
+                      </div>
+                      {on && (
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-caramel-500 text-white">
+                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                        </span>
+                      )}
+                      {!z.available && <span className="absolute right-3 top-2.5 rounded-full bg-berry-600 px-2 py-0.5 text-[10px] font-bold text-white">หมด</span>}
                     </button>
                   );
                 })}
@@ -367,28 +404,37 @@ export default function Storefront() {
             {/* step 2 */}
             <div className="card p-5">
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2"><span className="step-tag">STEP 2</span><h3 className="font-cute text-lg font-semibold">ผลไม้ (เลือก {need} อย่าง)</h3></div>
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${picked === need ? "bg-sage-100 text-sage-700" : "bg-cream-200 text-cocoa-500"}`}>{picked}/{need}</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs font-bold tracking-wider text-caramel-600">02</span>
+                  <h3 className="font-cute text-lg font-semibold">เลือกผลไม้ ({need} อย่าง)</h3>
+                </div>
+                <span className={`rounded-full px-3 py-0.5 text-xs font-bold ${picked === need ? "bg-sage-100 text-sage-700" : "bg-cream-200 text-cocoa-500"}`}>
+                  {picked} / {need}
+                </span>
               </div>
-              <label className="mb-4 mt-2 flex cursor-pointer items-center gap-2 text-sm text-cocoa-500">
+              <label className="mb-4 mt-2 flex cursor-pointer items-center gap-2 text-xs text-cocoa-500">
                 <input type="checkbox" checked={dup} onChange={(e) => toggleDup(e.target.checked)} className="h-4 w-4 accent-caramel-500" />
-                อยากเลือกผลไม้ชนิดเดียวกันซ้ำได้ (เช่น สตรอว์เบอร์รี่ ×2)
+                เลือกผลไม้ชนิดเดียวกันซ้ำได้ (เช่น สตรอว์เบอร์รี่ ×2)
               </label>
               <div className="flex flex-wrap gap-2.5">
                 {fruits.map((f) => {
                   const n = fruitCount[f.id] ?? 0;
                   const full = picked >= need && n === 0;
+                  const dot = FRUIT_DOT[f.name] ?? "#C45D32";
                   return (
                     <div key={f.id} className="relative">
                       <button disabled={!f.available || (full && !dup) || (dup && picked >= need)} onClick={() => tapFruit(f.id)}
-                        className={`chip ${n > 0 ? "chip-on" : ""} ${(!f.available) ? "line-through opacity-40" : ""} ${full ? "opacity-40" : ""}`}>
-                        <span className="text-lg leading-none">{f.emoji}</span>{f.name}
+                        className={`chip ${n > 0 ? "chip-on" : ""} ${!f.available ? "line-through opacity-40" : ""} ${full ? "opacity-40" : ""}`}>
+                        <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: dot }} />
+                        <span>{f.name}</span>
                         {!f.available && <span className="text-[10px] font-bold text-berry-600 no-underline">หมด</span>}
                         {n > 0 && dup && <span className="ml-0.5 rounded-full bg-caramel-500 px-1.5 text-xs text-white">×{n}</span>}
                       </button>
                       {n > 0 && dup && (
                         <button onClick={() => minusFruit(f.id)} aria-label={`ลด ${f.name}`}
-                          className="absolute -right-1.5 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-caramel-500 bg-white text-xs font-bold text-caramel-600">−</button>
+                          className="absolute -right-1.5 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-caramel-500 bg-white text-xs font-bold text-caramel-600">
+                          −
+                        </button>
                       )}
                     </div>
                   );
@@ -398,16 +444,25 @@ export default function Storefront() {
 
             {/* step 3 */}
             <div className="card p-5">
-              <div className="mb-4 flex items-center gap-2"><span className="step-tag">STEP 3</span><h3 className="font-cute text-lg font-semibold">กราโนล่า (เลือก 1 อย่าง)</h3></div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="mb-4 flex items-center gap-2.5">
+                <span className="text-xs font-bold tracking-wider text-caramel-600">03</span>
+                <h3 className="font-cute text-lg font-semibold">เลือกกราโนล่า (1 อย่าง)</h3>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
                 {granolas.map((g) => {
                   const on = granolaId === g.id;
                   return (
                     <button key={g.id} disabled={!g.available} onClick={() => setGranolaId(g.id)}
-                      className={`relative flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${on ? "border-caramel-500 bg-caramel-50" : "border-cream-300 bg-cream-50 hover:border-caramel-400/60"} ${!g.available ? "opacity-50" : ""}`}>
-                      {g.image && <Image src={assetPath(g.image)} alt={g.name} width={56} height={56} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white" />}
-                      <span className="font-cute font-semibold leading-tight">{g.name}{!g.available && <span className="ml-1 text-[10px] text-berry-600">(หมด)</span>}</span>
-                      {on && <span className="pop absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-caramel-500 text-[10px] text-white">✓</span>}
+                      className={`relative flex items-center gap-3.5 rounded-2xl border-2 p-3 text-left transition active:scale-[0.99] ${on ? "border-caramel-500 bg-caramel-50/70" : "border-cream-300 bg-cream-50/50 hover:border-caramel-400/60"} ${!g.available ? "opacity-50" : ""}`}>
+                      {g.image && <Image src={assetPath(g.image)} alt={g.name} width={52} height={52} className="h-13 w-13 shrink-0 rounded-full object-cover ring-2 ring-white" />}
+                      <span className="flex-1 font-cute font-semibold leading-tight text-cocoa-800">
+                        {g.name}{!g.available && <span className="ml-1 text-[10px] text-berry-600">(หมด)</span>}
+                      </span>
+                      {on && (
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-caramel-500 text-white">
+                          <Check className="h-3 w-3" strokeWidth={2.5} />
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -417,15 +472,18 @@ export default function Storefront() {
             {/* step 4 */}
             {addons.length > 0 && (
               <div className="card p-5">
-                <div className="mb-4 flex items-center gap-2"><span className="step-tag !bg-honey-500">เพิ่มเติม</span><h3 className="font-cute text-lg font-semibold">Add-on (ไม่บังคับ)</h3></div>
+                <div className="mb-4 flex items-center gap-2.5">
+                  <span className="text-xs font-bold tracking-wider text-honey-600">เพิ่มเติม</span>
+                  <h3 className="font-cute text-lg font-semibold">Add-on (ไม่บังคับ)</h3>
+                </div>
                 <div className="space-y-3">
                   {addons.map((a) => {
                     const on = !!addonOn[a.id];
                     const options = a.pick_from ? items.filter((i) => i.kind === a.pick_from) : [];
                     return (
-                      <div key={a.id} className={`rounded-2xl border-2 p-3 transition ${on ? "border-honey-400 bg-honey-50" : "border-cream-300 bg-cream-50"} ${!a.available ? "opacity-50" : ""}`}>
+                      <div key={a.id} className={`rounded-2xl border-2 p-3.5 transition ${on ? "border-honey-400 bg-honey-50/60" : "border-cream-300 bg-cream-50/50"} ${!a.available ? "opacity-50" : ""}`}>
                         <label className="flex cursor-pointer items-center justify-between gap-3">
-                          <span className="flex items-center gap-2 font-medium">
+                          <span className="flex items-center gap-2.5 font-medium text-cocoa-800">
                             <input type="checkbox" disabled={!a.available} checked={on} className="h-4 w-4 accent-caramel-500"
                               onChange={(e) => setAddonOn((cur) => { const c = { ...cur }; if (e.target.checked) c[a.id] = {}; else delete c[a.id]; return c; })} />
                             {a.name}{!a.available && <span className="text-[10px] font-bold text-berry-600">(หมด)</span>}
@@ -436,7 +494,7 @@ export default function Storefront() {
                           <div className="mt-3 flex flex-wrap gap-2">
                             {options.map((o) => (
                               <button key={o.id} disabled={!o.available} onClick={() => setAddonOn((c) => ({ ...c, [a.id]: { pick: o.id } }))}
-                                className={`chip ${addonOn[a.id]?.pick === o.id ? "chip-on" : ""} ${!o.available ? "opacity-40" : ""}`}>{o.emoji} {o.name}</button>
+                                className={`chip ${addonOn[a.id]?.pick === o.id ? "chip-on" : ""} ${!o.available ? "opacity-40" : ""}`}>{o.name}</button>
                             ))}
                           </div>
                         )}
@@ -452,7 +510,9 @@ export default function Storefront() {
           {/* summary column */}
           <aside className="lg:sticky lg:top-20 lg:self-start">
             <div className="card overflow-hidden">
-              <div className="bg-caramel-500 px-5 py-3 font-cute text-lg font-semibold text-white">ถ้วยที่กำลังทำ</div>
+              <div className="border-b border-cream-300/70 bg-cream-50 px-5 py-3.5 font-cute text-base font-bold text-cocoa-800">
+                สรุปถ้วยนี้
+              </div>
               <div className="space-y-3 p-5 text-sm">
                 <Row k="ไซส์" v={sizeId ? `${byId.get(sizeId)?.name}` : "—"} />
                 <Row k="ผลไม้" v={picked ? Object.entries(fruitCount).map(([id, n]) => `${byId.get(Number(id))?.name}${n > 1 ? ` ×${n}` : ""}`).join(", ") : "—"} />
@@ -460,13 +520,17 @@ export default function Storefront() {
                 {Object.keys(addonOn).length > 0 && (
                   <Row k="Add-on" v={Object.entries(addonOn).map(([id, v]) => `${byId.get(Number(id))?.name}${v.pick ? ` (${byId.get(v.pick)?.name})` : ""}`).join(", ")} />
                 )}
-                <Row k="ของแถม" v="น้ำผึ้ง 1 กระปุก 🍯" />
+                <Row k="ของแถม" v="น้ำผึ้ง 1 กระปุก (ฟรี)" />
                 <div className="flex items-center justify-between border-t border-dashed border-cream-300 pt-3">
                   <span className="text-cocoa-500">จำนวน</span>
                   <div className="flex items-center gap-2">
-                    <button className="h-8 w-8 rounded-full border border-cream-300 bg-white font-bold" onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
+                    <button className="flex h-8 w-8 items-center justify-center rounded-full border border-cream-300 bg-white text-cocoa-700 hover:bg-cream-50" onClick={() => setQty((q) => Math.max(1, q - 1))}>
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
                     <span className="w-6 text-center font-bold">{qty}</span>
-                    <button className="h-8 w-8 rounded-full border border-cream-300 bg-white font-bold" onClick={() => setQty((q) => Math.min(20, q + 1))}>+</button>
+                    <button className="flex h-8 w-8 items-center justify-center rounded-full border border-cream-300 bg-white text-cocoa-700 hover:bg-cream-50" onClick={() => setQty((q) => Math.min(20, q + 1))}>
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
                 <div className="flex items-end justify-between">
@@ -474,7 +538,7 @@ export default function Storefront() {
                   <span className="font-cute text-3xl font-bold text-caramel-600">{money(builderUnit * qty)}</span>
                 </div>
                 {builderMsg && <p className="rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{builderMsg}</p>}
-                <button onClick={addToCart} disabled={closed} className="btn-primary w-full !py-3">+ ใส่ตะกร้า</button>
+                <button onClick={addToCart} disabled={closed} className="btn-primary w-full !py-3">ใส่ตะกร้า</button>
               </div>
             </div>
           </aside>
@@ -482,21 +546,22 @@ export default function Storefront() {
       </section>
 
       {/* cart + checkout */}
-      <section id="cart" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-12">
-        <h2 className="mb-5 font-cute text-3xl font-bold text-cocoa-800">ตะกร้า & ที่อยู่จัดส่ง</h2>
+      <section id="cart" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-14">
+        <h2 className="mb-5 font-cute text-2xl font-bold text-cocoa-800 md:text-3xl">ตะกร้า & ที่อยู่จัดส่ง</h2>
 
         {cart.length === 0 ? (
-          <div className="card p-10 text-center text-cocoa-400">
-            <div className="mb-2 text-4xl">🛒</div>ตะกร้ายังว่างอยู่ — เลือกเมนูด้านบนได้เลยค่ะ
+          <div className="card p-10 text-center text-sm text-cocoa-400">
+            <ShoppingBag className="mx-auto mb-2.5 h-8 w-8 text-cocoa-400/50" />
+            ตะกร้ายังว่างอยู่ — เลือกเมนูด้านบนได้เลยค่ะ
           </div>
         ) : (
-          <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
             <div className="space-y-5">
               <div className="card divide-y divide-dashed divide-cream-300 p-2">
                 {cart.map((c, i) => (
-                  <div key={i} className="flex items-start justify-between gap-3 p-3">
+                  <div key={i} className="flex items-start justify-between gap-3 p-3.5">
                     <div className="text-sm">
-                      <div className="font-cute font-semibold">{byId.get(c.sizeId)?.name} × {c.qty}</div>
+                      <div className="font-cute font-semibold text-cocoa-800">{byId.get(c.sizeId)?.name} × {c.qty}</div>
                       <div className="text-cocoa-500">{summarizeFruits(c.fruits, byId)}</div>
                       <div className="text-cocoa-500">กราโนล่า: {byId.get(c.granolaId)?.name}</div>
                       {c.addons.map((a) => (
@@ -513,8 +578,10 @@ export default function Storefront() {
 
               {/* slot */}
               <div className="card p-5">
-                <h3 className="mb-1 font-cute text-lg font-semibold">🕒 เลือกรอบจัดส่ง</h3>
-                <p className="mb-4 text-xs text-cocoa-400">ร้านส่งเป็นรอบๆ ตามเวลาด้านล่างนะคะ</p>
+                <h3 className="mb-1 flex items-center gap-2 font-cute text-lg font-semibold">
+                  <Clock className="h-4 w-4 text-caramel-500" /> เลือกรอบจัดส่ง
+                </h3>
+                <p className="mb-4 text-xs text-cocoa-400">ร้านจัดส่งเป็นรอบๆ ตามเวลาด้านล่างนะคะ</p>
                 <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
                   {menu.dates.map((d) => (
                     <button key={d.date} onClick={() => { setDateSel(d.date); setSlotId(null); }}
@@ -529,7 +596,7 @@ export default function Storefront() {
                   <div className="flex flex-wrap gap-2.5">
                     {todaySlots.map((sl) => (
                       <button key={sl.id} disabled={!sl.open} onClick={() => setSlotId(sl.id)}
-                        className={`rounded-2xl border-2 px-4 py-2.5 font-cute text-base font-semibold transition ${slotId === sl.id ? "border-caramel-500 bg-caramel-500 text-white shadow-soft" : sl.open ? "border-cream-300 bg-white hover:border-caramel-400" : "border-cream-200 bg-cream-100 text-cocoa-400/60 line-through"}`}>
+                        className={`rounded-2xl border-2 px-4 py-2 font-cute text-base font-semibold transition ${slotId === sl.id ? "border-caramel-500 bg-caramel-500 text-white shadow-soft" : sl.open ? "border-cream-300 bg-white hover:border-caramel-400" : "border-cream-200 bg-cream-100 text-cocoa-400/60 line-through"}`}>
                         {sl.time} น.
                       </button>
                     ))}
@@ -539,7 +606,9 @@ export default function Storefront() {
 
               {/* customer */}
               <div className="card p-5">
-                <h3 className="mb-4 font-cute text-lg font-semibold">🙋 ข้อมูลผู้รับ</h3>
+                <h3 className="mb-4 flex items-center gap-2 font-cute text-lg font-semibold">
+                  <User className="h-4 w-4 text-caramel-500" /> ข้อมูลผู้รับ
+                </h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div><label className="label">ชื่อเล่น *</label><input className="field" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="เช่น มิ้นท์" maxLength={40} /></div>
                   <div><label className="label">เบอร์โทร (ให้ไรเดอร์โทรแจ้งตอนถึง) *</label><input className="field" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08x-xxx-xxxx" maxLength={14} /></div>
@@ -555,7 +624,9 @@ export default function Storefront() {
 
               {/* address + map */}
               <div className="card p-5">
-                <h3 className="mb-4 font-cute text-lg font-semibold">📍 ที่อยู่จัดส่ง</h3>
+                <h3 className="mb-4 flex items-center gap-2 font-cute text-lg font-semibold">
+                  <MapPin className="h-4 w-4 text-caramel-500" /> ที่อยู่จัดส่ง
+                </h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="label">เลือกหอพัก</label>
@@ -569,7 +640,9 @@ export default function Storefront() {
                 </div>
                 <div className="mb-2 mt-4 flex flex-wrap items-center justify-between gap-2">
                   <label className="label !mb-0">ปักหมุดบนแผนที่ * <span className="font-normal text-cocoa-400">(แตะแผนที่ หรือลากหมุดได้)</span></label>
-                  <button type="button" onClick={useMyLocation} className="btn-soft btn-sm">🎯 ใช้ตำแหน่งฉัน</button>
+                  <button type="button" onClick={useMyLocation} className="btn-soft btn-sm">
+                    <LocateFixed className="h-3.5 w-3.5" /> ใช้ตำแหน่งฉัน
+                  </button>
                 </div>
                 <MapPicker
                   center={pin ?? shop ?? { lat: 13.7563, lng: 100.5018 }}
@@ -582,11 +655,11 @@ export default function Storefront() {
                 <p className={`mt-2 text-xs ${outOfArea ? "font-semibold text-berry-700" : "text-cocoa-400"}`}>
                   {pin
                     ? outOfArea
-                      ? `⚠️ ตำแหน่งนี้ห่างร้าน ${distKm!.toFixed(1)} กม. อยู่นอกพื้นที่จัดส่ง (ส่งได้ ${s.radius_km} กม.)`
-                      : `✅ ปักหมุดแล้ว${distKm !== null ? ` · ห่างร้านประมาณ ${distKm.toFixed(1)} กม.` : ""}`
+                      ? `ตำแหน่งนี้ห่างร้าน ${distKm!.toFixed(1)} กม. อยู่นอกพื้นที่จัดส่ง (ส่งได้ ${s.radius_km} กม.)`
+                      : `ปักหมุดแล้ว${distKm !== null ? ` · ห่างร้านประมาณ ${distKm.toFixed(1)} กม.` : ""}`
                     : "ยังไม่ได้ปักหมุด — แตะบนแผนที่ที่จุดรับของได้เลยค่ะ"}
                 </p>
-                <div className="mt-4"><label className="label">หมายเหตุถึงร้าน (ไม่บังคับ)</label><textarea className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น แพ้ถั่ว / ไม่เอากราโนล่าแยกถุง" maxLength={300} /></div>
+                <div className="mt-4"><label className="label">หมายเหตุถึงร้าน (ไม่บังคับ)</label><textarea className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น แพ้ถั่ว / แยกกราโนล่า" maxLength={300} /></div>
               </div>
             </div>
 
@@ -596,7 +669,7 @@ export default function Storefront() {
                 <h3 className="mb-3 font-cute text-lg font-semibold">สรุปยอด</h3>
                 <div className="space-y-1.5 text-sm">
                   <Row k={`${cartCups} ถ้วย`} v={money(cartTotal)} />
-                  <Row k="ค่าส่ง" v="ฟรี 🛵" />
+                  <Row k="ค่าส่ง" v="ฟรี" />
                   <Row k="รอบส่ง" v={slotId ? `${thaiDate(dateSel, menu.today)} ${todaySlots.find((x) => x.id === slotId)?.time ?? ""} น.` : "ยังไม่เลือก"} />
                 </div>
                 <div className="my-4 flex items-end justify-between border-t border-dashed border-cream-300 pt-4">
@@ -617,13 +690,12 @@ export default function Storefront() {
       <footer className="mx-auto mt-16 max-w-5xl px-4 text-center text-xs text-cocoa-400">
         <p className="font-cute text-sm font-semibold text-cocoa-500">{s.shop_name} · {s.shop_handle}</p>
         <p className="mt-1">ทำสดใหม่ ส่งเป็นรอบ · ทักถามได้ที่ IG {s.shop_handle}</p>
-        <Link href="/admin" className="mt-4 inline-block opacity-40 hover:opacity-100">สำหรับร้านค้า</Link>
+        <Link href="/admin" className="mt-4 inline-block opacity-45 hover:opacity-100">สำหรับร้านค้า</Link>
       </footer>
 
-      {/* floating cart bar (mobile) */}
       {cartCups > 0 && (
         <a href="#cart" className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-full bg-cocoa-800 px-5 py-3 text-white shadow-float md:hidden">
-          <span className="text-sm font-medium">🛒 {cartCups} ถ้วย</span>
+          <span className="text-sm font-medium">{cartCups} ถ้วย</span>
           <span className="font-cute text-lg font-bold">{money(cartTotal)} · ดูตะกร้า →</span>
         </a>
       )}

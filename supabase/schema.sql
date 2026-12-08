@@ -84,7 +84,7 @@ insert into settings(key, value) values
   ('shop_name', 'กรีกโยเกิร์ต'),
   ('shop_handle', '@yogreek._yogurt'),
   ('shop_tagline', 'โฮมเมด by yogreek._yo'),
-  ('announcement', 'ส่งฟรีทุกหอ 🛵 แถมน้ำผึ้ง 1 กระปุก (15 กรัม) ทุกออเดอร์'),
+  ('announcement', 'ส่งฟรีทุกหอ · แถมน้ำผึ้ง 1 กระปุก (15 กรัม) ทุกออเดอร์'),
   ('shop_open', '1'),
   ('closed_message', 'ร้านพักผ่อนชั่วคราวนะคะ กลับมาเปิดรับออเดอร์เร็วๆ นี้'),
   ('promptpay_id', '0812345678'),

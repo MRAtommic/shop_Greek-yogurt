@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Check, MapPin, MoreHorizontal, Navigation, Phone, Printer, Receipt } from "lucide-react";
 import {
   countdownText,
   cupCount,
@@ -39,7 +40,7 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
 
 const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; cls: string }>> = {
   awaiting_payment: { to: "queued", label: "ได้รับเงินแล้ว", cls: "btn-soft" },
-  slip_review: { to: "queued", label: "✓ สลิปถูกต้อง", cls: "btn-sage" },
+  slip_review: { to: "queued", label: "สลิปถูกต้อง", cls: "btn-sage" },
   queued: { to: "making", label: "เริ่มทำ", cls: "btn-primary" },
   making: { to: "ready", label: "ทำเสร็จ", cls: "btn-honey" },
   ready: { to: "delivered", label: "ส่งแล้ว", cls: "btn-sage" },
@@ -52,7 +53,7 @@ export function printOrder(o: OrderRow) {
     .map(
       (c) => `<div class="cup"><b>${c.size} × ${c.qty}</b><br/>ผลไม้: ${c.fruits.join(", ")}<br/>กราโนล่า: ${c.granola}${c.addons
         .map((a) => `<br/>+ ${a.name}${a.pick ? ` (${a.pick})` : ""}`)
-        .join("")}<br/>🍯 น้ำผึ้ง 1 กระปุก</div>`
+        .join("")}<br/>แถม: น้ำผึ้ง 1 กระปุก</div>`
     )
     .join("");
   w.document.write(`<html><head><meta charset="utf-8"><title>${o.code}</title><style>
@@ -65,7 +66,7 @@ export function printOrder(o: OrderRow) {
     <div class="big">${o.code}</div>
     <div>${o.nickname} · ${o.phone}</div>
     <div>${o.dorm} · ${o.spot}</div>
-    ${o.note ? `<div>📝 ${o.note}</div>` : ""}<hr/>
+    ${o.note ? `<div>หมายเหตุ: ${o.note}</div>` : ""}<hr/>
     ${lines}<hr/>
     <div class="c big">รวม ${o.total}฿ (ส่งฟรี)</div>
     <script>window.onload=()=>{window.print();}</script></body></html>`);
@@ -123,9 +124,8 @@ export default function QueueTab({
   if (groups.length === 0)
     return (
       <div className="card p-12 text-center text-cocoa-400">
-        <div className="mb-2 text-5xl">🍃</div>
         <p className="font-cute text-lg font-semibold text-cocoa-500">ยังไม่มีออเดอร์ที่ต้องทำ</p>
-        <p className="text-sm">ออเดอร์ใหม่จะเด้งขึ้นที่นี่ พร้อมเสียงแจ้งเตือน</p>
+        <p className="mt-1 text-sm">ออเดอร์ใหม่จะเด้งขึ้นที่นี่พร้อมเสียงแจ้งเตือน</p>
       </div>
     );
 
@@ -154,7 +154,7 @@ export default function QueueTab({
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-cocoa-600">{countdownText(minutes)}</span>
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${URG_STYLE[urg]}`}>
-                  {urg === "critical" || urg === "overdue" ? "🔥 " : ""}{URGENCY_LABEL[urg]}
+                  {URGENCY_LABEL[urg]}
                 </span>
               </div>
             </div>
@@ -163,13 +163,13 @@ export default function QueueTab({
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead className="bg-cream-50 text-xs text-cocoa-400">
                   <tr>
-                    <th className="w-12 px-4 py-2">คิว</th>
-                    <th className="px-2 py-2">ลูกค้า</th>
-                    <th className="px-2 py-2">รายการที่ต้องทำ</th>
-                    <th className="px-2 py-2">ส่งที่</th>
-                    <th className="px-2 py-2 text-right">ยอด</th>
-                    <th className="px-2 py-2">สถานะ</th>
-                    <th className="px-4 py-2 text-right">จัดการ</th>
+                    <th className="w-12 px-4 py-2.5">คิว</th>
+                    <th className="px-2 py-2.5">ลูกค้า</th>
+                    <th className="px-2 py-2.5">รายการที่ต้องทำ</th>
+                    <th className="px-2 py-2.5">ส่งที่</th>
+                    <th className="px-2 py-2.5 text-right">ยอด</th>
+                    <th className="px-2 py-2.5">สถานะ</th>
+                    <th className="px-4 py-2.5 text-right">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-cream-200">
@@ -189,7 +189,9 @@ export default function QueueTab({
                           <td className="px-2 py-3">
                             <div className="font-semibold text-cocoa-800">{o.nickname}</div>
                             <div className="text-xs text-cocoa-400">{o.code}</div>
-                            <a href={`tel:${o.phone}`} className="text-xs text-caramel-600 hover:underline">📞 {o.phone}</a>
+                            <a href={`tel:${o.phone}`} className="mt-0.5 inline-flex items-center gap-1 text-xs text-caramel-600 hover:underline">
+                              <Phone className="h-3 w-3" /> {o.phone}
+                            </a>
                             {o.contact && <div className="text-xs text-cocoa-400">{o.contact_type}: {o.contact}</div>}
                           </td>
                           <td className="px-2 py-3">
@@ -197,21 +199,25 @@ export default function QueueTab({
                               <div key={i} className="mb-1.5 leading-snug last:mb-0">
                                 <span className="mr-1.5 rounded-md bg-caramel-500 px-1.5 py-0.5 text-xs font-bold text-white">{c.size.replace("Size ", "")}×{c.qty}</span>
                                 <span className="text-cocoa-700">{c.fruits.join(" · ")}</span>
-                                <div className="text-xs text-cocoa-500">🍪 {c.granola}</div>
+                                <div className="text-xs text-cocoa-500">กราโนล่า: {c.granola}</div>
                                 {c.addons.map((a, j) => (
-                                  <div key={j} className="text-xs font-semibold text-honey-600">➕ {a.name}{a.pick ? ` : ${a.pick}` : ""}</div>
+                                  <div key={j} className="text-xs font-semibold text-honey-600">+ {a.name}{a.pick ? ` : ${a.pick}` : ""}</div>
                                 ))}
                               </div>
                             ))}
-                            {o.note && <div className="mt-1 rounded-lg bg-honey-50 px-2 py-1 text-xs text-honey-600">📝 {o.note}</div>}
+                            {o.note && <div className="mt-1 rounded-lg bg-honey-50 px-2 py-1 text-xs text-honey-600">หมายเหตุ: {o.note}</div>}
                           </td>
                           <td className="px-2 py-3">
                             <div className="font-medium text-cocoa-700">{o.dorm}</div>
                             <div className="text-xs text-cocoa-500">{o.spot}</div>
                             {o.lat != null && o.lng != null && (
-                              <div className="mt-1 flex gap-2 text-xs">
-                                <a className="font-semibold text-sage-600 hover:underline" target="_blank" href={mapsNav(o.lat, o.lng)}>🧭 นำทาง</a>
-                                <a className="text-cocoa-400 hover:underline" target="_blank" href={mapsView(o.lat, o.lng)}>แผนที่</a>
+                              <div className="mt-1 flex gap-2.5 text-xs">
+                                <a className="inline-flex items-center gap-1 font-semibold text-sage-600 hover:underline" target="_blank" href={mapsNav(o.lat, o.lng)}>
+                                  <Navigation className="h-3 w-3" /> นำทาง
+                                </a>
+                                <a className="inline-flex items-center gap-1 text-cocoa-400 hover:underline" target="_blank" href={mapsView(o.lat, o.lng)}>
+                                  <MapPin className="h-3 w-3" /> แผนที่
+                                </a>
                               </div>
                             )}
                           </td>
@@ -219,16 +225,27 @@ export default function QueueTab({
                           <td className="px-2 py-3">
                             <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[o.status]}`}>{STATUS_LABEL[o.status]}</span>
                             {o.has_slip ? (
-                              <button onClick={async () => { const src = await resolveSlipSrc(o.code); setSlip({ code: o.code, src }); }} className="mt-1.5 block text-xs font-semibold text-caramel-600 hover:underline">🧾 ดูสลิป</button>
+                              <button onClick={async () => { const src = await resolveSlipSrc(o.code); setSlip({ code: o.code, src }); }} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-caramel-600 hover:underline">
+                                <Receipt className="h-3 w-3" /> ดูสลิป
+                              </button>
                             ) : null}
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-col items-end gap-1.5">
-                              {nx && <button disabled={busy === o.code} onClick={() => setStatus(o, nx.to)} className={`${nx.cls} btn-sm`}>{nx.label}</button>}
+                              {nx && (
+                                <button disabled={busy === o.code} onClick={() => setStatus(o, nx.to)} className={`${nx.cls} btn-sm`}>
+                                  {o.status === "slip_review" && <Check className="h-3 w-3" />}
+                                  {nx.label}
+                                </button>
+                              )}
                               {o.status === "slip_review" && <button onClick={() => setStatus(o, "awaiting_payment")} className="btn-danger btn-sm">สลิปไม่ถูกต้อง</button>}
                               <div className="flex gap-1.5">
-                                <button onClick={() => printOrder(o)} className="btn-soft btn-sm" title="พิมพ์ใบสรุปแปะถุง">🖨</button>
-                                <button onClick={() => setOpen(open === o.code ? null : o.code)} className="btn-soft btn-sm">⋯</button>
+                                <button onClick={() => printOrder(o)} className="btn-soft btn-sm" title="พิมพ์ใบสรุปแปะถุง">
+                                  <Printer className="h-3.5 w-3.5" />
+                                </button>
+                                <button onClick={() => setOpen(open === o.code ? null : o.code)} className="btn-soft btn-sm">
+                                  <MoreHorizontal className="h-3.5 w-3.5" />
+                                </button>
                               </div>
                             </div>
                           </td>
@@ -239,7 +256,7 @@ export default function QueueTab({
                               <div className="flex flex-wrap items-center gap-2 text-xs">
                                 <span className="text-cocoa-400">ตั้งสถานะ:</span>
                                 {(["slip_review", "queued", "making", "ready", "delivered"] as OrderStatus[]).map((st) => (
-                                  <button key={st} onClick={() => setStatus(o, st)} className={`rounded-full px-3 py-1 font-semibold ${o.status === st ? STATUS_STYLE[st] : "bg-white text-cocoa-500 border border-cream-300"}`}>{STATUS_LABEL[st]}</button>
+                                  <button key={st} onClick={() => setStatus(o, st)} className={`rounded-full px-3 py-1 font-semibold ${o.status === st ? STATUS_STYLE[st] : "border border-cream-300 bg-white text-cocoa-500"}`}>{STATUS_LABEL[st]}</button>
                                 ))}
                                 <button onClick={() => setStatus(o, "cancelled")} className="btn-danger btn-sm ml-auto">ยกเลิกออเดอร์</button>
                               </div>
