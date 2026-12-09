@@ -17,6 +17,11 @@ const mali = Mali({
 export const metadata: Metadata = {
   title: "กรีกโยเกิร์ต · @yogreek._yogurt",
   description: "สั่งกรีกโยเกิร์ตโฮมเมด เลือกผลไม้ 3 อย่าง กราโนล่า 1 อย่าง ส่งฟรีทุกหอ",
+  appleWebApp: {
+    capable: true,
+    title: "กรีกโยเกิร์ต",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
