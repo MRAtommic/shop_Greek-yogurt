@@ -58,7 +58,13 @@ function Login({ onDone }: { onDone: () => void }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-cream-100 p-4">
       <form onSubmit={go} className="card w-full max-w-sm p-8 text-center">
-        <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-cocoa-800 font-cute text-lg font-bold text-white">Y</span>
+        <Image
+          src={assetPath("/images/shop-logo.png")}
+          alt="กรีกโยเกิร์ต"
+          width={56}
+          height={56}
+          className="mx-auto mb-3 h-14 w-14 rounded-full object-cover shadow-soft ring-2 ring-cream-300"
+        />
         <h1 className="font-cute text-2xl font-bold text-cocoa-800">ระบบหลังบ้านร้านค้า</h1>
         <p className="mb-5 mt-1 text-sm text-cocoa-400">สำหรับเจ้าของร้านเท่านั้น — กรุณากรอกรหัสผ่าน</p>
         <input autoFocus type="password" className="field text-center text-xl tracking-[0.3em]" value={pin} onChange={(e) => { setPin(e.target.value); setErr(""); }} placeholder="รหัสผ่าน" />
@@ -123,8 +129,8 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
   const slipCount = orders.filter((o) => o.status === "slip_review").length;
 
   return (
-    <div className="min-h-screen bg-[#F9F6F1]">
-      <header className="sticky top-0 z-30 border-b border-cream-300/80 bg-white/95 backdrop-blur-sm no-print">
+    <div className="min-h-screen bg-cream-100">
+      <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-50/90 backdrop-blur-md no-print">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <Image
@@ -155,14 +161,14 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2.5">
+        <nav className="mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 pb-3">
           {TABS.map(({ id, label, Icon }) => (
             <button key={id} onClick={() => setTab(id)}
-              className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition ${tab === id ? "bg-cocoa-800 text-white" : "text-cocoa-500 hover:bg-cream-200/70"}`}>
+              className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition ${tab === id ? "bg-caramel-500 text-white shadow-soft" : "border border-cream-300/80 bg-white/80 text-cocoa-600 hover:bg-white hover:text-cocoa-800"}`}>
               <Icon className="h-4 w-4" />
               {label}
               {id === "queue" && slipCount > 0 && (
-                <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${tab === id ? "bg-caramel-500 text-white" : "bg-cream-200 text-cocoa-700"}`}>
+                <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${tab === id ? "bg-white text-caramel-600" : "bg-caramel-100 text-caramel-700"}`}>
                   {slipCount}
                 </span>
               )}
@@ -171,7 +177,7 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
         </nav>
       </header>
 
-      {toast && <div className="pop fixed left-1/2 top-24 z-50 -translate-x-1/2 rounded-full bg-cocoa-800 px-6 py-3 text-sm font-semibold text-white shadow-float">{toast}</div>}
+      {toast && <div className="pop fixed left-1/2 top-24 z-50 -translate-x-1/2 rounded-full bg-caramel-500 px-6 py-3 text-sm font-semibold text-white shadow-float">{toast}</div>}
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         {(defaultPin || !CLOUD_SYNCED) && (

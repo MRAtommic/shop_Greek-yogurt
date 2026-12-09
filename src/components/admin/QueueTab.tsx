@@ -187,20 +187,20 @@ export default function QueueTab({
         <div className="inline-flex rounded-full border border-cream-300 bg-white p-1 shadow-soft">
           <button
             onClick={() => setView("active")}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${view === "active" ? "bg-cocoa-800 text-white" : "text-cocoa-500 hover:text-cocoa-800"}`}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${view === "active" ? "bg-caramel-500 text-white shadow-soft" : "text-cocoa-600 hover:text-cocoa-800"}`}
           >
             คิวที่ต้องทำ ({orders.length})
           </button>
           <button
             onClick={() => setView("delivered")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${view === "delivered" ? "bg-cocoa-800 text-white" : "text-cocoa-500 hover:text-cocoa-800"}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${view === "delivered" ? "bg-caramel-500 text-white shadow-soft" : "text-cocoa-600 hover:text-cocoa-800"}`}
           >
             <RotateCcw className="h-3.5 w-3.5" />
             ส่งแล้ว ({deliveredList.length})
           </button>
           <button
             onClick={() => setView("cancelled")}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${view === "cancelled" ? "bg-cocoa-800 text-white" : "text-cocoa-500 hover:text-cocoa-800"}`}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${view === "cancelled" ? "bg-caramel-500 text-white shadow-soft" : "text-cocoa-600 hover:text-cocoa-800"}`}
           >
             ยกเลิก ({cancelledList.length})
           </button>
@@ -228,7 +228,7 @@ export default function QueueTab({
 
       {/* Instant Undo Bar when seller taps "ส่งแล้ว" */}
       {undo && (
-        <div className="pop flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cocoa-800/15 bg-cocoa-800 px-5 py-3 text-sm text-white shadow-card">
+        <div className="pop flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sage-600/20 bg-sage-600 px-5 py-3 text-sm text-white shadow-card">
           <span>บันทึกว่าส่งออเดอร์ <b>{undo.code}</b> ({undo.nickname}) สำเร็จแล้ว</span>
           <button
             onClick={async () => {
@@ -327,7 +327,7 @@ export default function QueueTab({
                         onClick={() => { setRouteSlotOpen(isRouteOpen ? null : g.slotId); setFocusedCode(null); }}
                         className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                           isRouteOpen
-                            ? "bg-cocoa-800 text-white shadow-soft"
+                            ? "bg-caramel-500 text-white shadow-soft"
                             : "border border-caramel-400/70 bg-white text-caramel-700 hover:bg-caramel-50"
                         }`}
                       >
@@ -363,7 +363,7 @@ export default function QueueTab({
                           <button
                             type="button"
                             onClick={() => { setRiderOrigin(null); setGpsErr(""); }}
-                            className={`px-3 py-1.5 ${!riderOrigin ? "bg-cocoa-800 text-white" : "text-cocoa-600 hover:bg-cream-50"}`}
+                            className={`px-3 py-1.5 ${!riderOrigin ? "bg-caramel-500 text-white" : "text-cocoa-600 hover:bg-cream-50"}`}
                           >
                             เริ่มจากร้าน
                           </button>
@@ -371,7 +371,7 @@ export default function QueueTab({
                             type="button"
                             disabled={gpsBusy}
                             onClick={useRiderGps}
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 ${riderOrigin ? "bg-cocoa-800 text-white" : "text-cocoa-600 hover:bg-cream-50"}`}
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 ${riderOrigin ? "bg-caramel-500 text-white" : "text-cocoa-600 hover:bg-cream-50"}`}
                           >
                             <LocateFixed className="h-3.5 w-3.5" />
                             {gpsBusy ? "กำลังหาตำแหน่ง…" : "ตำแหน่งฉันตอนนี้"}
@@ -565,7 +565,7 @@ function OrderRowCard({
   const nx = NEXT[o.status];
 
   return (
-    <div className={`${!paid ? "bg-cream-50/50" : "bg-white"} ${done ? "opacity-65" : ""}`}>
+    <div className={done ? "bg-sage-50/40" : !paid ? "bg-cream-50/60" : "bg-white"}>
       <div
         onClick={onToggle}
         className="flex cursor-pointer flex-col justify-between gap-3 px-4 py-4 transition hover:bg-cream-50/70 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
@@ -573,7 +573,7 @@ function OrderRowCard({
         <div className="flex min-w-0 flex-1 items-center gap-4">
           {!historyMode && (
             rank ? (
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-cute text-sm font-bold ${rank === 1 ? "bg-cocoa-800 text-white" : "border border-cream-300 bg-cream-50 text-cocoa-600"}`}>
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-cute text-sm font-bold ${rank === 1 ? "bg-caramel-500 text-white shadow-soft" : "border border-cream-300 bg-cream-50 text-cocoa-700"}`}>
                 {rank}
               </span>
             ) : (
@@ -730,7 +730,7 @@ function OrderRowCard({
                 <div className="flex flex-wrap items-center gap-1.5 border-t border-cream-200 pt-3 text-xs">
                   <span className="mr-1 text-cocoa-400">สถานะ:</span>
                   {(["slip_review", "queued", "making", "ready", "delivered"] as OrderStatus[]).map((st) => (
-                    <button key={st} onClick={() => onStatus(st)} className={`rounded-full px-3 py-1 font-semibold ${o.status === st ? "bg-cocoa-800 text-white" : "border border-cream-300 bg-white text-cocoa-600 hover:bg-cream-50"}`}>
+                    <button key={st} onClick={() => onStatus(st)} className={`rounded-full px-3 py-1 font-semibold transition ${o.status === st ? "bg-caramel-500 text-white shadow-soft" : "border border-cream-300 bg-white text-cocoa-600 hover:bg-cream-50"}`}>
                       {STATUS_LABEL[st]}
                     </button>
                   ))}

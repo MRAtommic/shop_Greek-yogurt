@@ -64,7 +64,7 @@ export function SlotsTab() {
               {s.orders > 0 && <span className="rounded-full bg-cream-200 px-2 py-0.5 text-xs font-bold text-cocoa-700">{s.orders}</span>}
               {s.is_demo ? <span className="text-[10px] text-cocoa-400">ตัวอย่าง</span> : null}
               <button onClick={async () => { await api("/api/admin/slots", "PUT", { id: s.id, open: !s.open }); load(); }}
-                className={`rounded-full px-3 py-1 text-xs font-bold ${s.open ? "bg-cocoa-800 text-white" : "bg-cream-300 text-cocoa-600"}`}>{s.open ? "เปิด" : "ปิด"}</button>
+                className={`rounded-full px-3 py-1 text-xs font-bold transition ${s.open ? "bg-sage-600 text-white" : "bg-cream-200 text-cocoa-500"}`}>{s.open ? "เปิด" : "ปิด"}</button>
               <button title="ลบรอบ" onClick={async () => {
                 const r = await api("/api/admin/slots?id=" + s.id, "DELETE");
                 if (!r.ok) alert(r.data.error); load();
@@ -134,7 +134,7 @@ function ItemRow({ item, showPrice, onDone }: { item: Item; showPrice: boolean; 
     onDone();
   };
   return (
-    <div className={`flex flex-wrap items-center gap-2.5 rounded-2xl border p-2.5 ${item.available ? "border-cream-300 bg-white" : "border-cream-200 bg-cream-100 opacity-75"}`}>
+    <div className={`flex flex-wrap items-center gap-2.5 rounded-2xl border p-2.5 ${item.available ? "border-cream-300 bg-white" : "border-berry-200/70 bg-berry-50/35"}`}>
       <input className="field !w-auto min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => save()} />
       {showPrice && (
         <div className="flex items-center gap-1"><input className="field !w-20 text-right" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} onBlur={() => save()} /><span className="text-sm text-cocoa-400">฿</span></div>

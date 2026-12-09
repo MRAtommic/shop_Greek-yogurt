@@ -51,7 +51,7 @@ export default function DashboardTab({ onChange }: { onChange: () => void }) {
           {s.days.map((d) => (
             <div key={d.date} className="flex flex-1 flex-col items-center justify-end gap-1">
               <span className="text-[10px] font-semibold text-cocoa-500 sm:text-xs">{d.revenue ? money(d.revenue) : ""}</span>
-              <div className={`w-full rounded-t-xl ${d.date === today ? "bg-caramel-500" : "bg-cream-300"}`} style={{ height: `${Math.max(4, (d.revenue / max) * 120)}px` }} />
+              <div className={`w-full rounded-t-xl ${d.date === today ? "bg-caramel-500" : "bg-honey-300/80"}`} style={{ height: `${Math.max(4, (d.revenue / max) * 120)}px` }} />
               <span className="text-[10px] text-cocoa-400 sm:text-xs">{thaiDate(d.date).split(" ").slice(0, 2).join(" ")}</span>
             </div>
           ))}
@@ -68,10 +68,10 @@ export default function DashboardTab({ onChange }: { onChange: () => void }) {
 }
 
 const Stat = ({ t, v, sub, accent }: { t: string; v: string; sub: string; accent?: boolean }) => (
-  <div className={`card p-4 sm:p-5 ${accent ? "!bg-cocoa-800 !text-white" : ""}`}>
-    <div className={`text-xs font-semibold ${accent ? "text-white/75" : "text-cocoa-400"}`}>{t}</div>
+  <div className={`card p-4 sm:p-5 ${accent ? "!border-caramel-400 !bg-gradient-to-br !from-caramel-500 !to-caramel-600 !text-white" : ""}`}>
+    <div className={`text-xs font-semibold ${accent ? "text-white/85" : "text-cocoa-500"}`}>{t}</div>
     <div className="mt-1 font-cute text-2xl font-bold sm:text-3xl">{v}</div>
-    <div className={`text-xs ${accent ? "text-white/75" : "text-cocoa-400"}`}>{sub}</div>
+    <div className={`text-xs ${accent ? "text-white/85" : "text-cocoa-400"}`}>{sub}</div>
   </div>
 );
 
