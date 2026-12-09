@@ -82,6 +82,7 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
   const [historyOrders, setHistoryOrders] = useState<OrderRow[]>([]);
   const [offset, setOffset] = useState(0);
   const [shopOpen, setShopOpen] = useState(true);
+  const [shopBusy, setShopBusy] = useState(false);
   const [shopPin, setShopPin] = useState<{ lat: number; lng: number }>({ lat: 13.7563, lng: 100.5018 });
   const [sound, setSound] = useState(true);
   const [toast, setToast] = useState("");
@@ -91,15 +92,11 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
 
   useEffect(() => { setSound(localStorage.getItem("yg_sound") !== "0"); }, []);
 
-  const load = useCallback(async () => {
-    const [r, rh] = await Promise.all([
-      api<{ orders: OrderRow[]; now: number; shopOpen: boolean; shop?: { lat: number; lng: number } }>("/api/admin/orders?scope=active"),
-      api<{ orders: OrderRow[] }>("/api/admin/orders?scope=history"),
-    ]);
+  const load = useCallback(async (withHistory = true) => {
+    const r = await api<{ orders: OrderRow[]; now: number; shopOpen: boolean; shop?: { lat: number; lng: number } }>("/api/admin/orders?scope=active");
     if (r.status === 401) return location.reload();
     if (!r.ok) return;
     setOrders(r.data.orders);
-    if (rh.ok) setHistoryOrders(rh.data.orders);
     setOffset(r.data.now - Date.now());
     setShopOpen(r.data.shopOpen);
     if (r.data.shop) setShopPin(r.data.shop);
@@ -113,17 +110,35 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
       }
     }
     known.current = codes;
+    if (withHistory) {
+      const rh = await api<{ orders: OrderRow[] }>("/api/admin/orders?scope=history");
+      if (rh.ok) setHistoryOrders(rh.data.orders);
+    }
   }, []);
 
   useEffect(() => {
-    load();
-    const t = setInterval(load, 8000);
+    load(true);
+    const t = setInterval(() => load(false), 8000);
     return () => clearInterval(t);
   }, [load]);
 
   async function toggleShop() {
-    await api("/api/admin/settings", "PUT", { shop_open: !shopOpen });
-    load();
+    if (shopBusy) return;
+    const next = !shopOpen;
+    setShopOpen(next);
+    setShopBusy(true);
+    const r = await api("/api/admin/settings", "PUT", { shop_open: next });
+    setShopBusy(false);
+    if (r.status === 401) return location.reload();
+    if (!r.ok) {
+      setShopOpen(!next);
+      setToast(r.data.error || "เปลี่ยนสถานะร้านไม่สำเร็จ กรุณาลองใหม่");
+      setTimeout(() => setToast(""), 4000);
+      return;
+    }
+    setToast(next ? "เปิดรับออเดอร์แล้ว" : "ปิดร้านชั่วคราวแล้ว");
+    setTimeout(() => setToast(""), 3000);
+    load(false);
   }
 
   const slipCount = orders.filter((o) => o.status === "slip_review").length;
@@ -149,9 +164,9 @@ function Panel({ onLogout, defaultPin }: { onLogout: () => void; defaultPin: boo
               {sound ? <Volume2 className="h-3.5 w-3.5 text-cocoa-600" /> : <VolumeX className="h-3.5 w-3.5 text-cocoa-400" />}
               {sound ? "เสียงเปิด" : "เสียงปิด"}
             </button>
-            <button onClick={toggleShop} className="btn-soft btn-sm">
+            <button type="button" onClick={toggleShop} disabled={shopBusy} className="btn-soft btn-sm">
               <span className={`h-2 w-2 rounded-full ${shopOpen ? "bg-sage-600" : "bg-berry-600"}`} />
-              {shopOpen ? "ร้านเปิดอยู่" : "ร้านปิดชั่วคราว"}
+              {shopBusy ? "กำลังบันทึก…" : shopOpen ? "ร้านเปิดอยู่ (กดปิด)" : "ร้านปิดชั่วคราว (กดเปิด)"}
             </button>
             <Link href="/" target="_blank" className="btn-soft btn-sm">
               หน้าร้าน <ExternalLink className="h-3 w-3" />

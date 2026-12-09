@@ -169,8 +169,13 @@ export default function QueueTab({
     if (status === "cancelled" && !confirm(`ยกเลิกออเดอร์ ${o.code} ของ ${o.nickname}?`)) return;
     const prev = o.status;
     setBusy(o.code);
-    await api(`/api/admin/orders/${o.code}`, "PATCH", { status });
+    const r = await api(`/api/admin/orders/${o.code}`, "PATCH", { status });
     setBusy("");
+    if (r.status === 401) return location.reload();
+    if (!r.ok) {
+      alert(r.data.error || "อัปเดตสถานะไม่สำเร็จ");
+      return;
+    }
     if (status === "delivered") {
       setUndo({ code: o.code, nickname: o.nickname, prev });
       setTimeout(() => setUndo((u) => (u?.code === o.code ? null : u)), 9000);

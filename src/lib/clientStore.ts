@@ -48,7 +48,7 @@ async function browserPromptPayQr(id: string, amount: number): Promise<string> {
   });
 }
 
-function demoSlipSvg(o: OrderRow): string {
+function demoSlipSvg(o: Pick<OrderRow, "code" | "nickname" | "total">): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="540" viewBox="0 0 420 540">
     <rect width="420" height="540" rx="24" fill="#FFFDF9"/>
     <rect x="16" y="16" width="388" height="508" rx="18" fill="none" stroke="#E8DBC5" stroke-width="2" stroke-dasharray="8 6"/>
@@ -213,6 +213,9 @@ function writeLS(d: StoreData) {
 }
 
 // ---------- Supabase helpers (used only when HAS_SUPABASE) ----------
+const ORDER_LIST_COLS =
+  "id,code,nickname,contact_type,contact,phone,dorm,spot,lat,lng,note,admin_note,slot_id,slot_date,slot_time,items,total,status,has_slip,is_demo,created_at,updated_at";
+
 async function sb<T = unknown>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${SB_URL}/rest/v1${path}`, {
     ...init,
@@ -267,9 +270,11 @@ export async function staticRequest(
       let items: Item[];
       let slots: SlotRec[];
       if (HAS_SUPABASE) {
-        settings = await sbSettingsMap();
-        items = await sb<Item[]>("/items?select=*&order=kind,sort,id");
-        slots = await sb<SlotRec[]>(`/slots?select=id,date,time,open,is_demo&date=gte.${from}&date=lte.${to}&order=date,time`);
+        [settings, items, slots] = await Promise.all([
+          sbSettingsMap(),
+          sb<Item[]>("/items?select=*&order=kind,sort,id"),
+          sb<SlotRec[]>(`/slots?select=id,date,time,open,is_demo&date=gte.${from}&date=lte.${to}&order=date,time`),
+        ]);
       } else {
         const st = readLS();
         settings = st.settings;
@@ -320,7 +325,7 @@ export async function staticRequest(
       const phone = String(params.get("phone") ?? "").trim().replace(/[\s-]/g, "");
       if (!/^0\d{8,9}$/.test(phone)) return fail(400, "กรุณากรอกเบอร์โทร 9-10 หลักให้ถูกต้อง");
       const rows = HAS_SUPABASE
-        ? await sb<OrderRow[]>(`/orders?phone=eq.${encodeURIComponent(phone)}&is_demo=eq.0&order=created_at.desc&limit=10`)
+        ? await sb<OrderRow[]>(`/orders?select=code,slot_date,slot_time,total,status,items&phone=eq.${encodeURIComponent(phone)}&is_demo=eq.0&order=created_at.desc&limit=10`)
         : readLS().orders.filter((o) => o.phone === phone && !o.is_demo).sort((a, z) => z.created_at.localeCompare(a.created_at)).slice(0, 10);
       return {
         ok: true,
@@ -340,14 +345,26 @@ export async function staticRequest(
 
     // POST /api/orders
     if (pathname === "/api/orders" && method === "POST") {
+      const slotId = Number(b.slotId);
       const st = HAS_SUPABASE ? null : readLS();
-      const settings = HAS_SUPABASE ? await sbSettingsMap() : st!.settings;
+      let settings: Record<string, string>;
+      let slot: SlotRec | undefined;
+      let items: Item[];
+      if (HAS_SUPABASE) {
+        let slotsArr: SlotRec[];
+        [settings, slotsArr, items] = await Promise.all([
+          sbSettingsMap(),
+          sb<SlotRec[]>(`/slots?select=id,date,time,open,is_demo&id=eq.${slotId}`),
+          sb<Item[]>("/items?select=*"),
+        ]);
+        slot = slotsArr[0];
+      } else {
+        settings = st!.settings;
+        slot = st!.slots.find((s) => s.id === slotId);
+        items = st!.items;
+      }
       if (settings.shop_open !== "1") return fail(400, settings.closed_message || "ร้านปิดรับออเดอร์ชั่วคราว");
 
-      const slotId = Number(b.slotId);
-      const slot = HAS_SUPABASE
-        ? (await sb<SlotRec[]>(`/slots?id=eq.${slotId}`))[0]
-        : st!.slots.find((s) => s.id === slotId);
       if (!slot || !slot.open) return fail(400, "รอบส่งนี้ปิดรับแล้ว กรุณาเลือกรอบใหม่");
       if (slotMs(slot.date, slot.time) <= Date.now()) return fail(400, "รอบส่งนี้เลยเวลาแล้ว กรุณาเลือกรอบใหม่");
 
@@ -369,7 +386,6 @@ export async function staticRequest(
         if (d > radius) return fail(400, `ตำแหน่งอยู่นอกพื้นที่จัดส่ง (ห่างร้าน ${d.toFixed(1)} กม. / ส่งได้ ${radius} กม.)`);
       }
 
-      const items = HAS_SUPABASE ? await sb<Item[]>("/items?select=*") : st!.items;
       const byId = new Map(items.map((i) => [i.id, i]));
       const cups = b.cups as CupInput[];
       const need = Number(settings.fruits_per_cup) || 3;
@@ -446,10 +462,19 @@ export async function staticRequest(
     if (orderMatch && method === "GET") {
       const code = orderMatch[1].toUpperCase();
       const st = HAS_SUPABASE ? null : readLS();
-      const settings = HAS_SUPABASE ? await sbSettingsMap() : st!.settings;
-      const o = HAS_SUPABASE
-        ? (await sb<OrderRow[]>(`/orders?code=eq.${encodeURIComponent(code)}`))[0]
-        : st!.orders.find((x) => x.code === code);
+      let settings: Record<string, string>;
+      let o: OrderRow | undefined;
+      if (HAS_SUPABASE) {
+        let rows: OrderRow[];
+        [settings, rows] = await Promise.all([
+          sbSettingsMap(),
+          sb<OrderRow[]>(`/orders?select=${ORDER_LIST_COLS}&code=eq.${encodeURIComponent(code)}`),
+        ]);
+        o = rows[0];
+      } else {
+        settings = st!.settings;
+        o = st!.orders.find((x) => x.code === code);
+      }
       if (!o) return fail(404, "ไม่พบออเดอร์");
       let qr: string | null = null;
       if (o.status === "awaiting_payment" || o.status === "slip_review") {
@@ -498,11 +523,18 @@ export async function staticRequest(
     // Admin session
     if (pathname === "/api/admin/session") {
       if (method === "GET") {
-        const authed = sessionStorage.getItem(ADMIN_AUTH_KEY) === "1";
+        let authed = sessionStorage.getItem(ADMIN_AUTH_KEY) === "1";
         let defaultPin = false;
-        if (authed) {
-          if (HAS_SUPABASE) defaultPin = sessionStorage.getItem(ADMIN_DEFAULT_KEY) === "1";
-          else defaultPin = readLS().settings.admin_pin === "1234";
+        if (authed && HAS_SUPABASE) {
+          const savedPin = sessionStorage.getItem(ADMIN_PIN_KEY) ?? "";
+          if (!savedPin) {
+            authed = false;
+            sessionStorage.removeItem(ADMIN_AUTH_KEY);
+          } else {
+            defaultPin = sessionStorage.getItem(ADMIN_DEFAULT_KEY) === "1";
+          }
+        } else if (authed) {
+          defaultPin = readLS().settings.admin_pin === "1234";
         }
         return { ok: true, status: 200, data: { authed, defaultPin } };
       }
@@ -534,19 +566,27 @@ export async function staticRequest(
     // Require admin below
     if (sessionStorage.getItem(ADMIN_AUTH_KEY) !== "1") return fail(401, "unauthorized");
     const adminPin = sessionStorage.getItem(ADMIN_PIN_KEY) ?? "";
+    if (HAS_SUPABASE && !adminPin) {
+      sessionStorage.removeItem(ADMIN_AUTH_KEY);
+      return fail(401, "unauthorized");
+    }
 
     // Admin orders
     if (pathname === "/api/admin/orders" && method === "GET") {
       const scope = params.get("scope") ?? "active";
       const st = HAS_SUPABASE ? null : readLS();
-      const settings = HAS_SUPABASE ? await sbSettingsMap() : st!.settings;
+      let settings: Record<string, string>;
       let orders: OrderRow[];
       if (HAS_SUPABASE) {
         const statuses = scope === "active"
           ? "in.(awaiting_payment,slip_review,queued,making,ready)"
           : "in.(delivered,cancelled)";
-        orders = await sb<OrderRow[]>(`/orders?status=${statuses}&order=slot_date,slot_time,created_at`);
+        [settings, orders] = await Promise.all([
+          sbSettingsMap(),
+          sb<OrderRow[]>(`/orders?select=${ORDER_LIST_COLS}&status=${statuses}&order=slot_date,slot_time,created_at`),
+        ]);
       } else {
+        settings = st!.settings;
         orders = scope === "active"
           ? st!.orders.filter((o) => ["awaiting_payment", "slip_review", "queued", "making", "ready"].includes(o.status))
           : st!.orders.filter((o) => ["delivered", "cancelled"].includes(o.status));
@@ -651,8 +691,10 @@ export async function staticRequest(
       const from = addDays(bkk().date, -1);
       if (method === "GET") {
         if (HAS_SUPABASE) {
-          const slots = await sb<SlotRec[]>(`/slots?date=gte.${from}&order=date,time`);
-          const orders = await sb<{ slot_id: number; status: string }[]>(`/orders?select=slot_id,status&status=neq.cancelled`);
+          const [slots, orders] = await Promise.all([
+            sb<SlotRec[]>(`/slots?select=id,date,time,open,is_demo&date=gte.${from}&order=date,time`),
+            sb<{ slot_id: number; status: string }[]>(`/orders?select=slot_id,status&status=neq.cancelled`),
+          ]);
           return {
             ok: true,
             status: 200,
@@ -767,7 +809,9 @@ export async function staticRequest(
     if (pathname === "/api/admin/stats" && method === "GET") {
       const today = bkk().date;
       const monthStart = `${today.slice(0, 8)}01`;
-      const all = HAS_SUPABASE ? await sb<OrderRow[]>("/orders?select=*") : readLS().orders;
+      const all = HAS_SUPABASE
+        ? await sb<Pick<OrderRow, "slot_date" | "total" | "status" | "items" | "is_demo">[]>("/orders?select=slot_date,total,status,items,is_demo")
+        : readLS().orders;
       const sales = all.filter((o) => !["awaiting_payment", "cancelled"].includes(o.status) && !o.is_demo);
       const days: Record<string, { revenue: number; orders: number; cups: number }> = {};
       for (let i = 6; i >= 0; i--) days[addDays(today, -i)] = { revenue: 0, orders: 0, cups: 0 };
@@ -820,14 +864,24 @@ export async function staticRequest(
 
     return fail(404, "not found");
   } catch (e) {
-    return fail(400, e instanceof Error ? e.message : "เกิดข้อผิดพลาด");
+    const msg = e instanceof Error ? e.message : "เกิดข้อผิดพลาด";
+    if (msg.toLowerCase().includes("unauthorized")) {
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.removeItem(ADMIN_AUTH_KEY);
+        sessionStorage.removeItem(ADMIN_PIN_KEY);
+      }
+      return fail(401, "หมดเวลาเซสชัน กรุณาเข้าสู่ระบบใหม่");
+    }
+    return fail(400, msg);
   }
 }
 
 export async function staticSlipSrc(code: string): Promise<string | null> {
   const upper = code.toUpperCase();
   if (HAS_SUPABASE) {
-    const rows = await sb<(OrderRow & { slip_data?: string | null })[]>(`/orders?code=eq.${encodeURIComponent(upper)}&select=*`);
+    const rows = await sb<(Pick<OrderRow, "code" | "nickname" | "total" | "has_slip" | "is_demo"> & { slip_data?: string | null })[]>(
+      `/orders?select=code,nickname,total,has_slip,is_demo,slip_data&code=eq.${encodeURIComponent(upper)}`
+    );
     const o = rows[0];
     if (!o) return null;
     if (o.slip_data) return o.slip_data;
