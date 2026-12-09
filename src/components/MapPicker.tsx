@@ -19,7 +19,17 @@ type Props = {
   googleMapsKey?: string;
 };
 
-type Hit = { label: string; sub?: string; lat?: number; lng?: number; placeId?: string; local?: boolean };
+type Hit = { label: string; sub?: string; lat?: number; lng?: number; placeId?: string; magicKey?: string; local?: boolean };
+
+const FREE_SEARCH_CACHE = new Map<string, Hit[]>();
+
+function parseDirectCoord(raw: string): LatLng | null {
+  const m = raw.match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
 
 const pinHtml = (color: string, kind: "drop" | "shop" = "drop") => `
 <div style="position:relative;width:32px;height:42px">
@@ -518,60 +528,62 @@ function LeafletMapView({
   }, [flyTo?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function runFreeSearch(term: string, signal?: AbortSignal, showEmptyErr = false) {
+    const coord = parseDirectCoord(term);
+    if (coord) {
+      setHits([{ label: `พิกัด ${coord.lat.toFixed(5)}, ${coord.lng.toFixed(5)}`, sub: "กดเพื่อปักหมุดตรงจุดนี้ทันที", lat: coord.lat, lng: coord.lng, local: true }]);
+      setSearching(false);
+      setSearchErr("");
+      return;
+    }
+
     const localHits: Hit[] = (markers ?? [])
       .filter((d) => d.name.toLowerCase().includes(term.toLowerCase()))
       .slice(0, 3)
       .map((d) => ({ label: d.name, sub: "จุดแนะนำใกล้ร้าน", lat: d.lat, lng: d.lng, local: true }));
 
+    const cacheKey = `${term.toLowerCase()}@${center.lat.toFixed(2)},${center.lng.toFixed(2)}`;
+    const cached = FREE_SEARCH_CACHE.get(cacheKey);
+    if (cached) {
+      const merged = [...localHits, ...cached.filter((c) => !localHits.some((l) => l.label === c.label))].slice(0, 6);
+      setHits(merged);
+      setSearching(false);
+      setSearchErr(!merged.length && showEmptyErr ? "ไม่พบสถานที่นี้ ลองพิมพ์ชื่อถนน ซอย หรือมหาลัยใกล้เคียงนะคะ" : "");
+      return;
+    }
+
     if (localHits.length) setHits(localHits);
     setSearching(true);
     setSearchErr("");
-    try {
-      let remoteHits: Hit[] = [];
-      try {
-        const pr = await fetch(
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(term)}&lat=${center.lat}&lon=${center.lng}&limit=6`,
-          { signal }
-        );
-        if (pr.ok) {
-          const pj = (await pr.json()) as {
-            features?: {
-              geometry?: { coordinates?: [number, number] };
-              properties?: { name?: string; street?: string; district?: string; city?: string; state?: string; countrycode?: string; country?: string };
-            }[];
-          };
-          const feats = (pj.features ?? []).filter((f) => {
-            const cc = f.properties?.countrycode;
-            const c = f.properties?.country ?? "";
-            return !cc || cc === "TH" || c === "Thailand" || c.includes("ไทย");
-          });
-          remoteHits = feats
-            .map((f) => {
-              const coords = f.geometry?.coordinates;
-              const prp = f.properties ?? {};
-              const title = prp.name || prp.street || prp.district || prp.city || "";
-              const sub = [prp.street !== title ? prp.street : "", prp.district, prp.city, prp.state]
-                .filter(Boolean)
-                .join(", ");
-              return coords && title
-                ? { label: title, sub: sub || undefined, lat: coords[1], lng: coords[0] }
-                : null;
-            })
-            .filter((x): x is NonNullable<typeof x> => x !== null);
-        }
-      } catch (err) {
-        if ((err as { name?: string })?.name === "AbortError") return;
-      }
 
-      if (remoteHits.length < 3) {
-        const vb = `${center.lng - 0.35},${center.lat - 0.35},${center.lng + 0.35},${center.lat + 0.35}`;
-        const r = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&countrycodes=th&accept-language=th&viewbox=${vb}&limit=5&q=${encodeURIComponent(term)}`,
-          { signal }
-        );
-        if (r.ok) {
-          const data = (await r.json()) as { display_name: string; lat: string; lon: string }[];
-          const nomHits: Hit[] = data.map((d) => {
+    const timeoutAc = new AbortController();
+    const timer = setTimeout(() => timeoutAc.abort(), 3200);
+    const onAbort = () => timeoutAc.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    let nomHits: Hit[] = [];
+    let arcHits: Hit[] = [];
+
+    const flush = () => {
+      if (signal?.aborted) return;
+      const mergedRemote: Hit[] = [...nomHits];
+      for (const ah of arcHits) {
+        if (!mergedRemote.some((r) => r.label === ah.label)) mergedRemote.push(ah);
+      }
+      const combined = [...localHits, ...mergedRemote].slice(0, 6);
+      if (combined.length) {
+        setHits(combined);
+        setSearchErr("");
+      }
+    };
+
+    try {
+      const pNom = fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=th&accept-language=th&limit=5&q=${encodeURIComponent(term)}`,
+        { signal: timeoutAc.signal }
+      )
+        .then((r) => (r.ok ? (r.json() as Promise<{ display_name: string; lat: string; lon: string }[]>) : []))
+        .then((data) => {
+          nomHits = data.map((d) => {
             const parts = d.display_name.split(",").map((s) => s.trim());
             return {
               label: parts[0] || d.display_name,
@@ -580,28 +592,40 @@ function LeafletMapView({
               lng: Number(d.lon),
             };
           });
-          // Put Nominatim Thai hits alongside Photon while deduplicating matching names/positions
-          for (const nh of nomHits) {
-            const dupHit = remoteHits.some(
-              (rh) =>
-                rh.label === nh.label ||
-                (rh.lat != null && rh.lng != null && nh.lat != null && nh.lng != null &&
-                  Math.abs(rh.lat - nh.lat) < 0.0005 && Math.abs(rh.lng - nh.lng) < 0.0005)
-            );
-            if (!dupHit) remoteHits.push(nh);
-          }
-        }
-      }
+          flush();
+        })
+        .catch(() => { /* ignore aborted/network error */ });
 
-      const combined = [...localHits, ...remoteHits].slice(0, 6);
+      const pArc = fetch(
+        `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/suggest?text=${encodeURIComponent(term)}&location=${center.lng},${center.lat}&countryCode=THA&maxSuggestions=5&f=json`,
+        { signal: timeoutAc.signal }
+      )
+        .then((r) => (r.ok ? (r.json() as Promise<{ suggestions?: { text: string; magicKey: string }[] }>) : { suggestions: [] }))
+        .then((data) => {
+          arcHits = (data.suggestions ?? []).map((s) => ({
+            label: s.text,
+            magicKey: s.magicKey,
+          }));
+          flush();
+        })
+        .catch(() => { /* ignore aborted/network error */ });
+
+      await Promise.allSettled([pNom, pArc]);
+
+      if (signal?.aborted) return;
+      const mergedRemote: Hit[] = [...nomHits];
+      for (const ah of arcHits) {
+        if (!mergedRemote.some((r) => r.label === ah.label)) mergedRemote.push(ah);
+      }
+      if (mergedRemote.length) FREE_SEARCH_CACHE.set(cacheKey, mergedRemote);
+      const combined = [...localHits, ...mergedRemote].slice(0, 6);
       setHits(combined);
       if (!combined.length && showEmptyErr) {
         setSearchErr("ไม่พบสถานที่นี้ ลองพิมพ์ชื่อถนน ซอย หรือมหาลัยใกล้เคียงนะคะ");
       }
-    } catch (err) {
-      if ((err as { name?: string })?.name === "AbortError") return;
-      if (showEmptyErr) setSearchErr("ค้นหาไม่สำเร็จ ลองเลื่อนแผนที่แล้วแตะปักหมุดได้เลยค่ะ");
     } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       if (!signal?.aborted) setSearching(false);
     }
   }
@@ -611,7 +635,7 @@ function LeafletMapView({
     if (skipNextAuto.current) { skipNextAuto.current = false; return; }
     if (term.length < 2) { setHits([]); setSearchErr(""); return; }
     const ac = new AbortController();
-    const t = setTimeout(() => { runFreeSearch(term, ac.signal, false); }, 350);
+    const t = setTimeout(() => { runFreeSearch(term, ac.signal, false); }, 180);
     return () => { clearTimeout(t); ac.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, center.lat, center.lng, JSON.stringify(markers)]);
@@ -623,13 +647,32 @@ function LeafletMapView({
     await runFreeSearch(term, undefined, true);
   }
 
-  function pickHit(h: Hit) {
-    if (h.lat == null || h.lng == null) return;
+  async function pickHit(h: Hit) {
     skipNextAuto.current = true;
     setHits([]);
     setSearchErr("");
-    setQ(h.sub ? `${h.label} (${h.sub})` : h.label);
-    const p = { lat: h.lat, lng: h.lng };
+    setQ(h.sub && h.sub !== h.label ? `${h.label} (${h.sub})` : h.label);
+
+    let lat = h.lat;
+    let lng = h.lng;
+    if ((lat == null || lng == null) && h.magicKey) {
+      setSearching(true);
+      try {
+        const res = await fetch(
+          `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?magicKey=${encodeURIComponent(h.magicKey)}&f=json`
+        );
+        const data = (await res.json()) as { candidates?: { location?: { x: number; y: number } }[] };
+        const loc = data.candidates?.[0]?.location;
+        if (loc) { lat = loc.y; lng = loc.x; }
+      } catch {
+        setSearchErr("ดึงพิกัดสถานที่นี้ไม่สำเร็จ ลองเลือกอันอื่นนะคะ");
+      } finally {
+        setSearching(false);
+      }
+    }
+
+    if (lat == null || lng == null) return;
+    const p = { lat, lng };
     const m = map.current as (L.Map & { _place?: (p: LatLng) => void }) | null;
     m?.flyTo([p.lat, p.lng], 17, { duration: 0.6 });
     m?._place?.(p);
