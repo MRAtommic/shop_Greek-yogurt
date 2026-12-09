@@ -72,6 +72,12 @@ drop policy if exists "anon_all_items" on items;
 drop policy if exists "anon_all_settings" on settings;
 drop policy if exists "anon_all_slots" on slots;
 drop policy if exists "anon_all_orders" on orders;
+drop policy if exists "anon_select_items" on items;
+drop policy if exists "anon_select_settings" on settings;
+drop policy if exists "anon_select_slots" on slots;
+drop policy if exists "anon_select_orders" on orders;
+drop policy if exists "anon_insert_orders" on orders;
+drop policy if exists "deny_all_admin_secrets" on admin_secrets;
 
 create policy "anon_select_items" on items for select using (true);
 create policy "anon_select_settings" on settings for select using (true);
@@ -83,7 +89,7 @@ create policy "deny_all_admin_secrets" on admin_secrets for all using (false) wi
 insert into admin_secrets(id, pin) values (1, '1234') on conflict (id) do nothing;
 
 create or replace function _assert_admin(p_pin text)
-returns void language plpgsql security definer as $$
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare real_pin text;
 begin
   select pin into real_pin from admin_secrets where id = 1;
@@ -92,9 +98,10 @@ begin
   end if;
 end;
 $$;
+revoke execute on function public._assert_admin(text) from public, anon, authenticated;
 
 create or replace function verify_admin_pin(input_pin text)
-returns jsonb language plpgsql security definer as $$
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare real_pin text;
 begin
   select pin into real_pin from admin_secrets where id = 1;
@@ -106,7 +113,7 @@ end;
 $$;
 
 create or replace function submit_order_slip(p_code text, p_slip text)
-returns boolean language plpgsql security definer as $$
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 declare cur_status text;
 begin
   select status into cur_status from orders where code = upper(p_code);
@@ -122,7 +129,7 @@ end;
 $$;
 
 create or replace function admin_set_order_status(p_pin text, p_code text, p_status text)
-returns boolean language plpgsql security definer as $$
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform _assert_admin(p_pin);
   update orders set status = p_status, updated_at = now()::text where code = upper(p_code);
@@ -134,7 +141,7 @@ create or replace function admin_save_item(
   p_pin text, p_id bigint, p_kind text, p_name text, p_emoji text,
   p_price int, p_available int, p_pick_from text, p_grams int, p_note text
 )
-returns boolean language plpgsql security definer as $$
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform _assert_admin(p_pin);
   if p_id is null then
@@ -153,7 +160,7 @@ end;
 $$;
 
 create or replace function admin_delete_item(p_pin text, p_id bigint)
-returns boolean language plpgsql security definer as $$
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform _assert_admin(p_pin);
   delete from items where id = p_id;
@@ -162,7 +169,7 @@ end;
 $$;
 
 create or replace function admin_add_slots(p_pin text, p_date text, p_times text[])
-returns int language plpgsql security definer as $$
+returns int language plpgsql security definer set search_path = public, pg_temp as $$
 declare t text; cnt int := 0;
 begin
   perform _assert_admin(p_pin);
@@ -175,7 +182,7 @@ end;
 $$;
 
 create or replace function admin_toggle_slot(p_pin text, p_id bigint, p_open int)
-returns boolean language plpgsql security definer as $$
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform _assert_admin(p_pin);
   update slots set open = p_open where id = p_id;
@@ -184,7 +191,7 @@ end;
 $$;
 
 create or replace function admin_delete_slot(p_pin text, p_id bigint)
-returns boolean language plpgsql security definer as $$
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform _assert_admin(p_pin);
   if exists(select 1 from orders where slot_id = p_id and status <> 'cancelled') then
@@ -196,7 +203,7 @@ end;
 $$;
 
 create or replace function admin_save_settings(p_pin text, p_updates jsonb, p_new_pin text)
-returns boolean language plpgsql security definer as $$
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 declare kv record;
 begin
   perform _assert_admin(p_pin);
@@ -212,7 +219,7 @@ end;
 $$;
 
 create or replace function admin_clear_demo(p_pin text)
-returns boolean language plpgsql security definer as $$
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform _assert_admin(p_pin);
   delete from orders where is_demo = 1;
@@ -221,7 +228,9 @@ begin
 end;
 $$;
 
-insert into items(kind,name,emoji,price,available,sort,image,pick_from,grams,note) values
+insert into items(kind,name,emoji,price,available,sort,image,pick_from,grams,note)
+select v.kind,v.name,v.emoji,v.price,v.available,v.sort,v.image,v.pick_from,v.grams,v.note
+from (values
   ('size','Size S','🥣',59,1,1,'/images/size-s-base.jpg',null,40,'กรีกโยเกิร์ต 40 กรัม'),
   ('size','Size M','🥣',79,1,2,'/images/size-m-base.jpg',null,70,'กรีกโยเกิร์ต 70 กรัม'),
   ('fruit','บลูเบอร์รี่','🫐',0,1,1,null,null,null,null),
@@ -233,7 +242,9 @@ insert into items(kind,name,emoji,price,available,sort,image,pick_from,grams,not
   ('fruit','ส้ม','🍊',0,1,7,null,null,null,null),
   ('granola','บิสคอฟ','🍪',0,1,1,'/images/granola-biscoff.jpg',null,null,null),
   ('granola','กราโนล่าน้ำผึ้ง','🍯',0,1,2,'/images/granola-honey.jpg',null,null,null),
-  ('addon','เพิ่มกราโนล่า','➕',10,1,1,null,'granola',null,'เลือกชนิดกราโนล่าที่อยากเพิ่ม');
+  ('addon','เพิ่มกราโนล่า','➕',10,1,1,null,'granola',null,'เลือกชนิดกราโนล่าที่อยากเพิ่ม')
+) as v(kind,name,emoji,price,available,sort,image,pick_from,grams,note)
+where not exists (select 1 from items);
 
 insert into settings(key, value) values
   ('shop_name', 'กรีกโยเกิร์ต'),

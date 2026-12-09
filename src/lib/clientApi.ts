@@ -2,6 +2,7 @@ import { assetPath } from "./shared";
 import { HAS_SUPABASE, staticRequest, staticSlipSrc } from "./clientStore";
 
 export const IS_STATIC = process.env.NEXT_PUBLIC_STATIC === "true";
+export const USE_CLOUD = IS_STATIC || HAS_SUPABASE;
 export const CLOUD_SYNCED = !IS_STATIC || HAS_SUPABASE;
 
 export async function clientApi<T = unknown>(
@@ -9,7 +10,7 @@ export async function clientApi<T = unknown>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET",
   body?: unknown
 ): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
-  if (IS_STATIC) {
+  if (USE_CLOUD) {
     return staticRequest(path, method, body) as Promise<{ ok: boolean; status: number; data: T & { error?: string } }>;
   }
   const r = await fetch(assetPath(path), {
@@ -26,7 +27,7 @@ export async function clientApi<T = unknown>(
 }
 
 export async function resolveSlipSrc(code: string): Promise<string> {
-  if (IS_STATIC) {
+  if (USE_CLOUD) {
     return (await staticSlipSrc(code)) ?? "";
   }
   return assetPath(`/api/slips/${code}`);

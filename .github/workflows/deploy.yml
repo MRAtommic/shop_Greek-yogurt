@@ -27,8 +27,8 @@ jobs:
       - name: Export static site for GitHub Pages
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://mnzixcstlihcpcqlnmch.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ueml4Y3N0bGloY3BjcWxubWNoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MTMwMTMsImV4cCI6MjExMjM4OTAxM30.FYOuQE1u45UjKi_hwVOUX2TZYDlV4QRZogOpSsMD6gk' }}
         run: |
           rm -rf src/app/api
           npm run build
