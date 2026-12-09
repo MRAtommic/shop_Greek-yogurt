@@ -14,7 +14,6 @@ import {
   LocateFixed,
   MapPin,
   Minus,
-  Moon,
   Plus,
   ShoppingBag,
   Trash2,
@@ -383,16 +382,9 @@ export default function Storefront() {
               className="h-10 w-10 rounded-full object-cover shadow-soft ring-1 ring-cream-300"
             />
             <span className="font-cute text-lg font-bold text-cocoa-800">{s.shop_name}</span>
-            {closed && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-berry-200 bg-berry-50 px-2.5 py-0.5 text-[11px] font-bold text-berry-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-berry-600" />
-                <span className="hidden sm:inline">ปิดรับออเดอร์ชั่วคราว</span>
-                <span className="sm:hidden">ร้านปิด</span>
-              </span>
-            )}
           </a>
           <nav className="flex items-center gap-1 text-xs font-medium text-cocoa-600 sm:gap-1.5 sm:text-sm">
-            <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">{closed ? "ดูเมนู" : "สั่งเลย"}</a>
+            <a href="#build" className="hidden rounded-full px-3.5 py-1.5 hover:bg-cream-200/70 sm:inline-block">สั่งเลย</a>
             <button onClick={() => setTrackOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-cream-200/70 sm:px-3.5">
               <span>เช็กออเดอร์</span>
               {myOrders.length > 0 && (
@@ -402,7 +394,7 @@ export default function Storefront() {
               )}
             </button>
             <button
-              onClick={() => { if (cart.length > 0 && !closed) openCheckout(); else document.getElementById("build")?.scrollIntoView({ behavior: "smooth" }); }}
+              onClick={() => { if (cart.length > 0) openCheckout(); else document.getElementById("build")?.scrollIntoView({ behavior: "smooth" }); }}
               className="relative inline-flex items-center gap-1 rounded-full border border-cream-300 bg-white px-3 py-1.5 text-cocoa-700 shadow-soft hover:bg-cream-50 sm:gap-1.5 sm:px-3.5"
             >
               <ShoppingBag className="h-3.5 w-3.5 text-caramel-500 sm:h-4 sm:w-4" />
@@ -463,39 +455,8 @@ export default function Storefront() {
       )}
 
       {closed && (
-        <div className="mx-auto mt-5 max-w-5xl px-4">
-          <div className="pop relative overflow-hidden rounded-3xl border-2 border-berry-200 bg-white px-5 py-5 shadow-card sm:px-7 sm:py-6">
-            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-              <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-berry-50 text-berry-600 ring-1 ring-berry-100">
-                  <Moon className="h-6 w-6" />
-                </span>
-                <div>
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-berry-600 px-3 py-0.5 text-[11px] font-bold text-white">
-                    <span className="h-1.5 w-1.5 rounded-full bg-white/90" /> ปิดรับออเดอร์ชั่วคราว
-                  </div>
-                  <h2 className="mt-1.5 font-cute text-xl font-bold text-cocoa-800 sm:text-2xl">
-                    ตอนนี้ร้านพักผ่อนชั่วคราวนะคะ
-                  </h2>
-                  <p className="mt-1 text-sm leading-relaxed text-cocoa-600">{s.closed_message}</p>
-                </div>
-              </div>
-              <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setTrackOpen(true)}
-                  className="btn-soft btn-sm flex-1 sm:flex-initial"
-                >
-                  เช็กออเดอร์เดิม
-                </button>
-                {igUrl(s.shop_handle) && (
-                  <a href={igUrl(s.shop_handle)} target="_blank" rel="noreferrer" className="btn-soft btn-sm flex-1 sm:flex-initial">
-                    <Instagram className="h-3.5 w-3.5 text-caramel-600" /> ทัก IG ร้าน
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
+        <div className="mx-auto mt-6 max-w-5xl px-4">
+          <div className="rounded-2xl border border-berry-100 bg-berry-50 p-4 text-center text-sm font-medium text-berry-700">{s.closed_message}</div>
         </div>
       )}
 
@@ -519,26 +480,12 @@ export default function Storefront() {
               </p>
             )}
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              {closed ? (
-                <>
-                  <span className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-berry-200 bg-berry-50 px-6 py-3 font-cute text-base font-bold text-berry-700 sm:w-auto">
-                    <Clock className="h-4 w-4" /> งดรับออเดอร์ชั่วคราว
-                  </span>
-                  <a href="#build" className="btn-soft w-full !py-3 sm:w-auto">ดูเมนูของร้าน ↓</a>
-                </>
-              ) : (
-                <a href="#build" className="btn-primary w-full !py-3 !text-base sm:w-auto sm:!px-7">เลือกเมนูสั่งเลย</a>
-              )}
+              <a href="#build" className="btn-primary w-full !py-3 !text-base sm:w-auto sm:!px-7">เลือกเมนูสั่งเลย</a>
             </div>
           </div>
           <div className="order-1 md:order-2">
-            <div className="relative overflow-hidden rounded-3xl border-4 border-white shadow-card md:rounded-[2rem]">
-              <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={1200} height={896} priority className={`h-auto w-full object-cover transition ${closed ? "opacity-80 saturate-[0.8]" : ""}`} />
-              {closed && (
-                <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-berry-600/95 px-3.5 py-1.5 font-cute text-xs font-bold text-white shadow-card backdrop-blur-xs">
-                  <Moon className="h-3.5 w-3.5" /> ร้านปิดชั่วคราว
-                </div>
-              )}
+            <div className="overflow-hidden rounded-3xl border-4 border-white shadow-card md:rounded-[2rem]">
+              <Image src={assetPath("/images/hero-bowls.jpg")} alt="กรีกโยเกิร์ตโฮมเมด" width={1200} height={896} priority className="h-auto w-full object-cover" />
             </div>
           </div>
         </div>
@@ -724,11 +671,7 @@ export default function Storefront() {
                 {builderMsg && <p className="rounded-xl bg-berry-50 px-3 py-2 text-xs font-medium text-berry-700">{builderMsg}</p>}
                 {addedToast && <p className="rounded-xl bg-sage-50 px-3 py-2 text-xs font-medium text-sage-700">เพิ่มถ้วยลงตะกร้าแล้ว</p>}
                 <div className="space-y-2 pt-1">
-                  {closed ? (
-                    <div className="rounded-2xl border border-berry-200 bg-berry-50 px-4 py-3 text-center text-xs font-semibold text-berry-700">
-                      ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว (ดูเมนูไว้ก่อนได้ค่ะ)
-                    </div>
-                  ) : cart.length === 0 || builderReady ? (
+                  {cart.length === 0 || builderReady ? (
                     <>
                       <button onClick={() => addToCart(true)} disabled={closed} className="btn-primary w-full !py-3">
                         {cart.length > 0 ? "เพิ่มถ้วยนี้ & กรอกที่อยู่" : "สั่งถ้วยนี้ & กรอกที่อยู่"} <ArrowRight className="h-4 w-4" />
@@ -765,8 +708,8 @@ export default function Storefront() {
                     </div>
                   ))}
                 </div>
-                <button onClick={openCheckout} disabled={closed} className="btn-primary w-full !py-3">
-                  {closed ? "ร้านปิดรับออเดอร์ชั่วคราว" : <>กรอกข้อมูลจัดส่ง ({cartCups} ถ้วย) <ArrowRight className="h-4 w-4" /></>}
+                <button onClick={openCheckout} className="btn-primary w-full !py-3">
+                  กรอกข้อมูลจัดส่ง ({cartCups} ถ้วย) <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             )}
@@ -794,7 +737,7 @@ export default function Storefront() {
       </footer>
 
       {/* Mobile floating cart button */}
-      {cartCups > 0 && !checkoutOpen && !closed && (
+      {cartCups > 0 && !checkoutOpen && (
         <button
           onClick={openCheckout}
           className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-full bg-cocoa-800 px-5 py-3 text-white shadow-float md:hidden"
